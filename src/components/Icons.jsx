@@ -18,7 +18,29 @@ export {
   Lock,
   Eye,
   EyeOff,
-  ShieldCheck
+  ShieldCheck,
+  Search,
+  Plus,
+  Pencil,
+  Trash2,
+  Check,
+  Copy,
+  RotateCcw,
+  Download,
+  Upload,
+  ExternalLink,
+  Layers,
+  FileText,
+  Activity,
+  Database,
+  Sliders,
+  LogOut,
+  Settings,
+  Info,
+  Image as ImageIcon,
+  CheckCircle2,
+  AlertCircle,
+  Filter
 } from 'lucide-react';
 
 export function WhatsAppIcon({ className = "size-5" }) {
