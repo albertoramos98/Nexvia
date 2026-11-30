@@ -1,19 +1,26 @@
 import React from 'react';
-import { LOGO_MAIN, getProductImage, getWhatsAppUrl } from '../data/products';
+import { useSiteContent } from '../context/SiteContentContext';
 import { Button } from './Button';
 import { ArrowRight, Swoosh, WhatsAppIcon } from './Icons';
 import { trackConversion } from '../utils/analytics';
 
 export function Hero() {
+  const { content, getWhatsAppUrl } = useSiteContent();
   const previewProducts = ['cleankap', 'conectado', 'grama-esportiva'];
   const metrics = [
-    { value: '30', label: 'soluções' },
-    { value: '5', label: 'linhas de produto' },
+    { value: `${content.products.length}`, label: 'soluções' },
+    { value: `${content.categories.length}`, label: 'linhas de produto' },
     { value: '10 anos', label: 'de garantia máx.' }
   ];
 
   const handleWhatsAppClick = () => {
     trackConversion('whatsapp_click_hero', { label: 'Hero Principal' });
+  };
+
+  // Helper to find image for preview cards
+  const getPreviewImage = (slug) => {
+    const p = content.products.find((prod) => prod.slug === slug);
+    return p?.image || `/assets/${slug}-BzrHMsYl.webp`;
   };
 
   return (
@@ -26,7 +33,7 @@ export function Hero() {
         <div className="text-center lg:text-left">
           {/* Logo visible on mobile/tablet */}
           <img
-            src={LOGO_MAIN}
+            src={content.branding.logoMain}
             alt="Nexvia Kapazi Cooperkap"
             width={1600}
             height={800}
@@ -34,21 +41,24 @@ export function Hero() {
             className="logo-fade mx-auto -mb-2 w-64 sm:w-80 lg:hidden"
           />
 
-          <p className="eyebrow reveal">Distribuidores e representante oficial · Recife e região</p>
+          <p className="eyebrow reveal">{content.hero.eyebrow}</p>
 
           <h1
             className="reveal font-brand mt-4 text-4xl leading-[1.02] sm:text-5xl lg:text-6xl xl:text-7xl"
             style={{ '--reveal-delay': '80ms' }}
           >
-            Pisos e tapetes que <span className="text-gradient-brand">protegem</span>,{' '}
-            <span className="text-gradient-silver">valorizam</span> e duram
+            {content.hero.titlePart1}
+            <span className="text-gradient-brand">{content.hero.titleHighlight1}</span>
+            {content.hero.titlePart2}
+            <span className="text-gradient-silver">{content.hero.titleHighlight2}</span>
+            {content.hero.titleEnd}
           </h1>
 
           <p
             className="reveal mx-auto mt-5 max-w-xl text-base text-muted-foreground sm:text-lg lg:mx-0"
             style={{ '--reveal-delay': '160ms' }}
           >
-            Soluções para empresas, condomínios, academias, escolas e comércios. Personalizamos com a sua marca e indicamos o produto certo para cada ambiente.
+            {content.hero.subtitle}
           </p>
 
           <div
@@ -62,12 +72,12 @@ export function Hero() {
                 rel="noopener noreferrer"
                 onClick={handleWhatsAppClick}
               >
-                <WhatsAppIcon className="size-5" /> Falar no WhatsApp
+                <WhatsAppIcon className="size-5" /> {content.hero.ctaWhatsapp || 'Falar no WhatsApp'}
               </a>
             </Button>
             <Button asChild variant="glass" size="xl">
               <a href="#catalogo">
-                Ver catálogo <ArrowRight className="size-5" />
+                {content.hero.ctaCatalog || 'Ver catálogo'} <ArrowRight className="size-5" />
               </a>
             </Button>
           </div>
@@ -76,14 +86,14 @@ export function Hero() {
             className="reveal font-brand mt-8 text-sm tracking-[0.2em] text-silver/80"
             style={{ '--reveal-delay': '320ms' }}
           >
-            — A Escolha que fica! —
+            {content.hero.slogan}
           </p>
         </div>
 
         {/* Right Column (Desktop) */}
         <div className="relative hidden lg:block">
           <img
-            src={LOGO_MAIN}
+            src={content.branding.logoMain}
             alt="Nexvia Kapazi Cooperkap"
             width={1600}
             height={800}
@@ -101,7 +111,7 @@ export function Hero() {
                 }}
               >
                 <img
-                  src={getProductImage(slug)}
+                  src={getPreviewImage(slug)}
                   alt={`Amostra de tapete ${slug}`}
                   width={300}
                   height={472}

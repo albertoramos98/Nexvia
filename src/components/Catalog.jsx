@@ -3,23 +3,21 @@ import { SectionHeader } from './SectionHeader';
 import { Button } from './Button';
 import { WhatsAppIcon } from './Icons';
 import { trackConversion } from '../utils/analytics';
-import {
-  CATEGORIES,
-  PRODUCTS,
-  formatSpecLabel,
-  getProductImage,
-  getProductWhatsAppUrl
-} from '../data/products';
+import { useSiteContent } from '../context/SiteContentContext';
+import { formatSpecLabel } from '../data/products';
 
 export function Catalog({ filter = 'todos', onFilterChange }) {
+  const { content, getProductWhatsAppUrl } = useSiteContent();
+  const { categories, products } = content;
+
   const filteredProducts = useMemo(() => {
-    if (filter === 'todos') return PRODUCTS;
-    return PRODUCTS.filter((p) => p.category === filter);
-  }, [filter]);
+    if (filter === 'todos') return products;
+    return products.filter((p) => p.category === filter);
+  }, [filter, products]);
 
   const tabs = [
     { id: 'todos', label: 'Todos' },
-    ...CATEGORIES.map((c) => ({ id: c.id, label: c.name }))
+    ...categories.map((c) => ({ id: c.id, label: c.name }))
   ];
 
   const handleProductWhatsApp = (product) => {
@@ -37,7 +35,7 @@ export function Catalog({ filter = 'todos', onFilterChange }) {
           eyebrow="Catálogo"
           title={
             <>
-              30 soluções em pisos, <span className="text-gradient-brand">tapetes e revestimentos</span>
+              {products.length} soluções em pisos, <span className="text-gradient-brand">tapetes e revestimentos</span>
             </>
           }
           text="Filtre por categoria e peça seu orçamento direto pelo WhatsApp."
@@ -80,7 +78,7 @@ export function Catalog({ filter = 'todos', onFilterChange }) {
         {/* Products Grid */}
         <div className="mt-6 grid grid-cols-1 gap-5 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredProducts.map((product, idx) => {
-            const categoryName = CATEGORIES.find((c) => c.id === product.category)?.name;
+            const categoryName = categories.find((c) => c.id === product.category)?.name;
             return (
               <article
                 key={product.slug}
@@ -93,7 +91,7 @@ export function Catalog({ filter = 'todos', onFilterChange }) {
                 {/* Image Container with Badge */}
                 <div className="relative aspect-[4/3] overflow-hidden">
                   <img
-                    src={getProductImage(product.slug)}
+                    src={product.image}
                     alt={`${product.name} – ${categoryName}`}
                     loading="lazy"
                     decoding="async"

@@ -1,43 +1,36 @@
 import React from 'react';
 import { SectionHeader } from './SectionHeader';
 import { Award, Handshake, MapPin } from './Icons';
+import { useSiteContent } from '../context/SiteContentContext';
+
+const iconMap = {
+  Award: Award,
+  MapPin: MapPin,
+  Handshake: Handshake
+};
 
 export function About() {
-  const cards = [
-    {
-      icon: Award,
-      title: 'Distribuidores e representante oficial',
-      text: 'Distribuidores e representante oficial Kapazi Cooperkap, a maior indústria de tapetes da América Latina.'
-    },
-    {
-      icon: MapPin,
-      title: 'Recife e região metropolitana',
-      text: 'Atuação em Recife e em toda a região metropolitana.'
-    },
-    {
-      icon: Handshake,
-      title: 'Atendimento próximo',
-      text: 'Orientação direta para escolher o produto certo para o seu espaço.'
-    }
-  ];
+  const { content } = useSiteContent();
+  const { about } = content;
 
   return (
     <section id="quem-somos" className="py-20 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeader
-          eyebrow="Quem somos"
+          eyebrow={about.eyebrow}
           title={
             <>
-              Distribuidores e representante oficial da{' '}
-              <span className="text-gradient-brand">maior indústria de tapetes</span> da América Latina
+              {about.titlePart1}
+              <span className="text-gradient-brand">{about.titleHighlight}</span>
+              {about.titleEnd}
             </>
           }
-          text="A Nexvia é distribuidora e representante oficial Kapazi Cooperkap, a maior indústria de tapetes da América Latina, atuando em Recife e em toda a região metropolitana."
+          text={about.text}
         />
 
         <div className="mt-12 grid gap-4 md:grid-cols-3">
-          {cards.map((card, idx) => {
-            const IconComponent = card.icon;
+          {about.cards.map((card, idx) => {
+            const IconComponent = iconMap[card.icon] || Award;
             return (
               <div
                 key={card.title}
@@ -57,4 +50,3 @@ export function About() {
     </section>
   );
 }
-

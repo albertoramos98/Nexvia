@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LOGO_WIDE } from '../data/products';
+import { useSiteContent } from '../context/SiteContentContext';
 import { Button } from './Button';
 import { Menu, X } from './Icons';
 
@@ -14,6 +14,7 @@ export const NAV_LINKS = [
 ];
 
 export function Header() {
+  const { content } = useSiteContent();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -26,7 +27,7 @@ export function Header() {
           aria-label="Nexvia Kapazi Cooperkap – início"
         >
           <img
-            src={LOGO_WIDE}
+            src={content.branding.logoWide}
             alt="Logo Nexvia Kapazi Cooperkap"
             width={1370}
             height={300}
@@ -57,7 +58,7 @@ export function Header() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="grid size-10 place-items-center rounded-xl border border-border bg-card-gradient text-foreground transition-colors hover:border-cyan/50 lg:hidden"
+            className="grid size-10 place-items-center rounded-xl border border-border bg-card-gradient text-foreground transition-colors hover:border-cyan/50 lg:hidden cursor-pointer"
             aria-expanded={mobileMenuOpen}
             aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
           >
@@ -93,4 +94,3 @@ export function Header() {
     </header>
   );
 }
-

@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { SectionHeader } from './SectionHeader';
 import { Button } from './Button';
 import { LoaderCircle, Sparkles, WhatsAppIcon } from './Icons';
-import { getProductImage, getProductWhatsAppUrl, getWhatsAppUrl, PRODUCTS } from '../data/products';
 import { trackConversion } from '../utils/analytics';
+import { useSiteContent } from '../context/SiteContentContext';
+import { getProductImage } from '../data/products';
 
 export const PROMPT_EXAMPLES = [
   'Recepção de condomínio com muita gente entrando em dias de chuva.',
@@ -13,6 +14,7 @@ export const PROMPT_EXAMPLES = [
 ];
 
 export function AIAssistant() {
+  const { content, getWhatsAppUrl, getProductWhatsAppUrl } = useSiteContent();
   const [needs, setNeeds] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -161,6 +163,11 @@ export function AIAssistant() {
     trackConversion('whatsapp_click_ai_consultant', { query: needs.slice(0, 80) });
   };
 
+  const findProductImg = (slug) => {
+    const prod = content.products.find((p) => p.slug === slug);
+    return prod?.image || getProductImage(slug);
+  };
+
   return (
     <section id="assistente" className="relative py-20 sm:py-24">
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
@@ -257,7 +264,7 @@ export function AIAssistant() {
                       }`}
                     >
                       <img
-                        src={getProductImage(item.slug)}
+                        src={findProductImg(item.slug)}
                         alt={item.name}
                         loading="lazy"
                         width={112}

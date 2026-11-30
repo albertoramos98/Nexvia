@@ -1,7 +1,11 @@
 import React from 'react';
 import { Building2 } from './Icons';
+import { useSiteContent } from '../context/SiteContentContext';
 
 export function CnpjNotice() {
+  const { content } = useSiteContent();
+  const { cnpj } = content;
+
   return (
     <section className="px-4 py-14 sm:px-6" aria-label="Aviso sobre faturamento">
       <div className="reveal relative mx-auto flex max-w-4xl flex-col items-center gap-4 overflow-hidden rounded-3xl border border-cyan/40 bg-card-gradient p-6 text-center shadow-glow sm:flex-row sm:p-8 sm:text-left">
@@ -10,14 +14,13 @@ export function CnpjNotice() {
         </div>
         <div>
           <p className="font-brand text-lg sm:text-xl text-foreground">
-            Atendimento exclusivo para CNPJ
+            {cnpj.title}
           </p>
           <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-            Valores exclusivos para faturamento em pessoa jurídica (CNPJ).
+            {cnpj.text}
           </p>
         </div>
       </div>
     </section>
   );
 }
-

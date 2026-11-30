@@ -1,46 +1,35 @@
 import React from 'react';
 import { SectionHeader } from './SectionHeader';
 import { Award, Handshake, Package, Palette } from './Icons';
+import { useSiteContent } from '../context/SiteContentContext';
+
+const iconMap = {
+  Palette: Palette,
+  Award: Award,
+  Package: Package,
+  Handshake: Handshake
+};
 
 export function Differentials() {
-  const differentials = [
-    {
-      icon: Palette,
-      title: 'Personalização com sua marca',
-      text: 'Tapetes com logo e cores da sua empresa, com impressão de alta definição em até 24 cores.'
-    },
-    {
-      icon: Award,
-      title: 'Garantia de fábrica',
-      text: 'Produtos Kapazi Cooperkap com garantia de 3 meses a 10 anos, conforme a linha.'
-    },
-    {
-      icon: Package,
-      title: 'Linha nacional e importada',
-      text: 'Portfólio completo para equilibrar desempenho, estética e investimento.'
-    },
-    {
-      icon: Handshake,
-      title: 'Atendimento consultivo',
-      text: 'Analisamos o ambiente e o fluxo de pessoas para indicar a solução certa.'
-    }
-  ];
+  const { content } = useSiteContent();
+  const { differentials } = content;
 
   return (
     <section id="diferenciais" className="py-20 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <SectionHeader
-          eyebrow="Por que a Nexvia"
+          eyebrow={differentials.eyebrow}
           title={
             <>
-              Qualidade que <span className="text-gradient-brand">fica</span>
+              {differentials.titlePart1}
+              <span className="text-gradient-brand">{differentials.titleHighlight}</span>
             </>
           }
         />
 
         <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {differentials.map((item, idx) => {
-            const IconComponent = item.icon;
+          {differentials.cards.map((item, idx) => {
+            const IconComponent = iconMap[item.icon] || Award;
             return (
               <div
                 key={item.title}
@@ -60,4 +49,3 @@ export function Differentials() {
     </section>
   );
 }
-

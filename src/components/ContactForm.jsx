@@ -1,16 +1,13 @@
 import React, { useState } from 'react';
-import { SectionHeader } from './SectionHeader';
 import { Button } from './Button';
 import { ArrowRight, Mail, WhatsAppIcon } from './Icons';
 import { trackConversion } from '../utils/analytics';
-import {
-  CATEGORIES,
-  CONTACT_INFO,
-  PRODUCTS,
-  getWhatsAppUrl
-} from '../data/products';
+import { useSiteContent } from '../context/SiteContentContext';
 
 export function ContactForm() {
+  const { content, getWhatsAppUrl } = useSiteContent();
+  const { contact, categories, products } = content;
+
   const [formData, setFormData] = useState({
     name: '',
     company: '',
@@ -53,7 +50,7 @@ export function ContactForm() {
     e.preventDefault();
     if (!validate()) return;
     
-    // Dispara evento de conversão de lead do formulário via WhatsApp
+    // Dispara evento de conversão oficial no Google Ads
     trackConversion('lead_form_whatsapp_submit', {
       product: formData.product,
       company: formData.company.trim()
@@ -67,7 +64,7 @@ export function ContactForm() {
   const handleEmailSubmit = () => {
     if (!validate()) return;
 
-    // Dispara evento de conversão de lead do formulário via E-mail
+    // Dispara evento de conversão oficial no Google Ads
     trackConversion('lead_form_email_submit', {
       product: formData.product,
       company: formData.company.trim()
@@ -75,7 +72,7 @@ export function ContactForm() {
 
     const body = buildMessageLines();
     const subject = `Orçamento - ${formData.company.trim()} (${formData.product})`;
-    const mailto = `mailto:${CONTACT_INFO.email}?subject=${encodeURIComponent(
+    const mailto = `mailto:${contact.email}?subject=${encodeURIComponent(
       subject
     )}&body=${encodeURIComponent(body)}`;
     window.location.href = mailto;
@@ -128,14 +125,14 @@ export function ContactForm() {
                 <span className="block text-xs uppercase tracking-wider text-muted-foreground">
                   WhatsApp
                 </span>
-                <span className="font-brand text-lg">{CONTACT_INFO.phoneFormatted}</span>
+                <span className="font-brand text-lg">{contact.phoneFormatted}</span>
               </span>
               <ArrowRight className="ml-auto size-5 text-muted-foreground transition-transform group-hover:translate-x-1" />
             </a>
 
             {/* Email Card */}
             <a
-              href={`mailto:${CONTACT_INFO.email}`}
+              href={`mailto:${contact.email}`}
               onClick={handleDirectEmailCard}
               className="group flex items-center gap-4 rounded-2xl border border-border bg-card-gradient p-4 transition-colors hover:border-cyan/60"
             >
@@ -146,7 +143,7 @@ export function ContactForm() {
                 <span className="block text-xs uppercase tracking-wider text-muted-foreground">
                   E-mail
                 </span>
-                <span className="block truncate font-semibold sm:text-lg">{CONTACT_INFO.email}</span>
+                <span className="block truncate font-semibold sm:text-lg">{contact.email}</span>
               </span>
               <ArrowRight className="ml-auto size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1" />
             </a>
@@ -206,9 +203,9 @@ export function ContactForm() {
               className={`${inputClass} appearance-none`}
             >
               <option value="">Selecione um produto</option>
-              {CATEGORIES.map((cat) => (
+              {categories.map((cat) => (
                 <optgroup key={cat.id} label={cat.name}>
-                  {PRODUCTS.filter((p) => p.category === cat.id).map((p) => (
+                  {products.filter((p) => p.category === cat.id).map((p) => (
                     <option key={p.slug} value={p.name}>
                       {p.name}
                     </option>

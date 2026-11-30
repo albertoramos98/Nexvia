@@ -1,9 +1,11 @@
 import React from 'react';
-import { getWhatsAppUrl } from '../data/products';
 import { WhatsAppIcon } from './Icons';
 import { trackConversion } from '../utils/analytics';
+import { useSiteContent } from '../context/SiteContentContext';
 
 export function WhatsAppFloat() {
+  const { getWhatsAppUrl } = useSiteContent();
+
   const handleClick = () => {
     trackConversion('whatsapp_click_floating', { label: 'Botão Flutuante' });
   };

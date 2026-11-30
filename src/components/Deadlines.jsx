@@ -1,47 +1,34 @@
 import React from 'react';
 import { SectionHeader } from './SectionHeader';
 import { CalendarClock, Package, Palette, Truck } from './Icons';
+import { useSiteContent } from '../context/SiteContentContext';
+
+const iconMap = {
+  Palette: Palette,
+  Package: Package,
+  Truck: Truck
+};
 
 export function Deadlines() {
-  const steps = [
-    {
-      icon: Palette,
-      value: '5',
-      unit: 'dias úteis',
-      title: 'Personalizados',
-      text: 'Após aprovação do layout e confirmação do pagamento.'
-    },
-    {
-      icon: Package,
-      value: '2 a 5',
-      unit: 'dias úteis',
-      title: 'Produtos acabados',
-      text: 'Prazo de separação e expedição dos itens de linha.'
-    },
-    {
-      icon: Truck,
-      value: '2 a 10',
-      unit: 'dias úteis',
-      title: 'Entrega',
-      text: 'Varia conforme a região de destino.'
-    }
-  ];
+  const { content } = useSiteContent();
+  const { deadlines } = content;
 
   return (
     <section id="prazos" className="relative overflow-hidden border-y border-border bg-navy-soft/40 py-20 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeader
-          eyebrow="Prazos"
+          eyebrow={deadlines.eyebrow}
           title={
             <>
-              Do pedido à <span className="text-gradient-brand">sua porta</span>
+              {deadlines.titlePart1}
+              <span className="text-gradient-brand">{deadlines.titleHighlight}</span>
             </>
           }
         />
 
         <ol className="mt-12 grid gap-4 md:grid-cols-3">
-          {steps.map((step, idx) => {
-            const IconComponent = step.icon;
+          {deadlines.steps.map((step, idx) => {
+            const IconComponent = iconMap[step.icon] || Package;
             return (
               <li
                 key={step.title}
@@ -68,4 +55,3 @@ export function Deadlines() {
     </section>
   );
 }
-

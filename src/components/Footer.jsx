@@ -1,8 +1,11 @@
 import React from 'react';
-import { CONTACT_INFO, LOGO_MAIN, getWhatsAppUrl } from '../data/products';
 import { trackConversion } from '../utils/analytics';
+import { useSiteContent } from '../context/SiteContentContext';
 
-export function Footer({ onOpenPrivacy }) {
+export function Footer({ onOpenPrivacy, onNavigateAdmin }) {
+  const { content, getWhatsAppUrl } = useSiteContent();
+  const { contact, footer, branding } = content;
+
   const handleWhatsAppFooter = () => {
     trackConversion('whatsapp_click_footer', { label: 'Rodapé' });
   };
@@ -11,7 +14,7 @@ export function Footer({ onOpenPrivacy }) {
     <footer className="border-t border-border pb-28 pt-12 sm:pb-12">
       <div className="mx-auto flex max-w-7xl flex-col items-center gap-6 px-4 text-center sm:px-6">
         <img
-          src={LOGO_MAIN}
+          src={branding.logoMain}
           alt="Logo Nexvia Kapazi Cooperkap"
           loading="lazy"
           width={1600}
@@ -19,7 +22,7 @@ export function Footer({ onOpenPrivacy }) {
           className="logo-fade w-56 sm:w-64"
         />
 
-        <p className="font-brand text-gradient-brand text-2xl">A Escolha que fica!</p>
+        <p className="font-brand text-gradient-brand text-2xl">{footer.slogan}</p>
 
         <div className="flex flex-col gap-2 text-sm text-muted-foreground sm:flex-row sm:gap-6">
           <a
@@ -29,17 +32,17 @@ export function Footer({ onOpenPrivacy }) {
             onClick={handleWhatsAppFooter}
             className="hover:text-cyan transition-colors"
           >
-            WhatsApp {CONTACT_INFO.phoneFormatted}
+            WhatsApp {contact.phoneFormatted}
           </a>
           <a
-            href={`mailto:${CONTACT_INFO.email}`}
+            href={`mailto:${contact.email}`}
             className="hover:text-cyan transition-colors"
           >
-            {CONTACT_INFO.email}
+            {contact.email}
           </a>
         </div>
 
-        {/* Links Institucionais e LGPD */}
+        {/* Links Institucionais, LGPD e Acesso Admin */}
         <div className="flex flex-wrap justify-center gap-4 text-xs text-muted-foreground/80">
           <button
             type="button"
@@ -52,10 +55,19 @@ export function Footer({ onOpenPrivacy }) {
           <span>Atendimento Exclusivo para Pessoa Jurídica (CNPJ)</span>
           <span>·</span>
           <span>Recife e Região Metropolitana</span>
+          <span>·</span>
+          <button
+            type="button"
+            onClick={onNavigateAdmin}
+            className="hover:text-cyan underline underline-offset-4 cursor-pointer text-muted-foreground/60 transition-colors"
+            title="Acesso à página /admin"
+          >
+            Painel Admin
+          </button>
         </div>
 
         <p className="text-xs text-muted-foreground/70">
-          © {new Date().getFullYear()} Nexvia – Kapazi Cooperkap. Distribuidores e representante oficial · Recife e região metropolitana.
+          © {new Date().getFullYear()} {footer.copyright}
         </p>
       </div>
     </footer>

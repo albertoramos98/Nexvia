@@ -1,13 +1,17 @@
 /**
  * Módulo de Rastreamento de Conversões para Google Ads & Google Analytics
- * Suporta gtag.js e Google Tag Manager (dataLayer) de forma automática.
+ * Configurado com a conta oficial do Google Ads: AW-18600283275
+ * Evento de conversão oficial: ads_conversion_Solicitar_cota_o_1
  */
 
-// Se o usuário configurar no window ou nas variáveis de ambiente:
 export const GOOGLE_ADS_ID =
   (typeof window !== 'undefined' && window.GOOGLE_ADS_ID) ||
   import.meta.env.VITE_GOOGLE_ADS_ID ||
-  'AW-CONVERSAO-AQUI';
+  'AW-18600283275';
+
+export const GOOGLE_ADS_CONVERSION_EVENT =
+  (typeof window !== 'undefined' && window.GOOGLE_ADS_CONVERSION_EVENT) ||
+  'ads_conversion_Solicitar_cota_o_1';
 
 /**
  * Dispara evento de conversão/lead para o Google Ads e GA4
@@ -28,30 +32,29 @@ export function trackConversion(action, params = {}) {
     if (typeof window !== 'undefined') {
       window.dataLayer = window.dataLayer || [];
       window.dataLayer.push({
+        event: GOOGLE_ADS_CONVERSION_EVENT,
+        action: action,
+        ...eventPayload
+      });
+      window.dataLayer.push({
         event: 'generate_lead',
         action: action,
         ...eventPayload
       });
     }
 
-    // 2. Envia via gtag (Google Ads / Google Analytics 4 direto)
+    // 2. Envia via gtag (Google Ads direto)
     if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
-      // Evento de Lead padrão
+      // Dispara a conversão oficial configurada no Google Ads: "Solicitar cotação 1"
+      window.gtag('event', GOOGLE_ADS_CONVERSION_EVENT, eventPayload);
+
+      // Evento de Lead padrão do GA4
       window.gtag('event', 'generate_lead', eventPayload);
 
-      // Evento customizado com o nome exato da ação
+      // Evento com a ação detalhada (ex: whatsapp_click_hero, whatsapp_click_product)
       window.gtag('event', action, eventPayload);
 
-      // Se houver um Conversion Label específico do Google Ads configurado
-      if (window.GOOGLE_ADS_CONVERSION_LABEL) {
-        window.gtag('event', 'conversion', {
-          send_to: `${GOOGLE_ADS_ID}/${window.GOOGLE_ADS_CONVERSION_LABEL}`,
-          value: 1.0,
-          currency: 'BRL'
-        });
-      }
-
-      console.log(`[Google Ads Tracking] Evento registrado: ${action}`, eventPayload);
+      console.log(`[Google Ads] Conversão registrada: ${GOOGLE_ADS_CONVERSION_EVENT} (${action})`, eventPayload);
     }
   } catch (err) {
     console.warn('[Tracking Error]', err);

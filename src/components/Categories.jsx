@@ -1,8 +1,12 @@
 import React from 'react';
 import { SectionHeader } from './SectionHeader';
-import { CATEGORIES, PRODUCTS, getProductImage } from '../data/products';
+import { useSiteContent } from '../context/SiteContentContext';
+import { getProductImage } from '../data/products';
 
 export function Categories({ onSelectCategory }) {
+  const { content } = useSiteContent();
+  const { categories, products } = content;
+
   const handleCategoryClick = (categoryId) => {
     if (onSelectCategory) {
       onSelectCategory(categoryId);
@@ -27,8 +31,12 @@ export function Categories({ onSelectCategory }) {
         />
 
         <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {CATEGORIES.map((category, idx) => {
-            const count = PRODUCTS.filter((p) => p.category === category.id).length;
+          {categories.map((category, idx) => {
+            const count = products.filter((p) => p.category === category.id).length;
+            const coverImage =
+              products.find((p) => p.slug === category.cover)?.image ||
+              getProductImage(category.cover);
+
             return (
               <button
                 key={category.id}
@@ -39,7 +47,7 @@ export function Categories({ onSelectCategory }) {
               >
                 {/* Background image with hover zoom */}
                 <img
-                  src={getProductImage(category.cover)}
+                  src={coverImage}
                   alt={category.name}
                   loading="lazy"
                   width={300}
@@ -67,4 +75,3 @@ export function Categories({ onSelectCategory }) {
     </section>
   );
 }
-

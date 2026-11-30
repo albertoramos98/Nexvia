@@ -49,28 +49,17 @@
     <link rel="preload" as="image" href="/assets/grama-esportiva-CtY_ZJ_L.webp" />
 
     <!-- ======================================================== -->
-    <!-- CONFIGURAÇÃO DO GOOGLE ADS & GOOGLE TAG (gtag.js)        -->
-    <!-- Instruções no arquivo GOOGLE_ADS_GUIA.md                -->
+    <!-- GOOGLE ADS & GOOGLE TAG (gtag.js) - ID: AW-18600283275  -->
     <!-- ======================================================== -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18600283275"></script>
     <script>
-      // Coloque aqui o ID da conta do Google Ads (ex: "AW-123456789")
-      window.GOOGLE_ADS_ID = "AW-SEU-ID-AQUI";
-
-      // Opcional: Rótulo de conversão para compra/lead (ex: "AbC_123xYz")
-      // window.GOOGLE_ADS_CONVERSION_LABEL = "SEU_ROTULO_DE_CONVERSAO";
-
+      window.GOOGLE_ADS_ID = "AW-18600283275";
+      window.GOOGLE_ADS_CONVERSION_EVENT = "ads_conversion_Solicitar_cota_o_1";
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
 
-      // Ativação automática caso o ID seja configurado
-      if (window.GOOGLE_ADS_ID && window.GOOGLE_ADS_ID !== "AW-SEU-ID-AQUI") {
-        gtag('config', window.GOOGLE_ADS_ID);
-        var s = document.createElement('script');
-        s.async = true;
-        s.src = 'https://www.googletagmanager.com/gtag/js?id=' + window.GOOGLE_ADS_ID;
-        document.head.appendChild(s);
-      }
+      gtag('config', 'AW-18600283275');
     </script>
   </head>
   <body class="bg-background text-foreground antialiased selection:bg-cyan selection:text-navy">
