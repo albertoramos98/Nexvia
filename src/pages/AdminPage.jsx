@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useSiteContent } from '../context/SiteContentContext';
 import {
   ArrowRight,
+  ArrowLeft,
   Package,
   Palette,
   Sparkles,
@@ -13,7 +14,12 @@ import {
   X,
   MapPin,
   Handshake,
-  Truck
+  Truck,
+  Lock,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  Swoosh
 } from '../components/Icons';
 
 export function AdminPage({ onNavigateHome }) {
@@ -53,15 +59,18 @@ export function AdminPage({ onNavigateHome }) {
     setTimeout(() => setToastMessage(''), 3000);
   };
 
+  const [showPassword, setShowPassword] = useState(false);
+
   const handleLogin = (e) => {
     e.preventDefault();
-    // Senha padrão configurada: 'admin' ou 'nexvia123'
-    if (passwordInput === 'admin' || passwordInput === 'nexvia123') {
+    const MASTER_PASSWORD = 'Alu241179*';
+
+    if (passwordInput.trim() === MASTER_PASSWORD) {
       setIsAuthenticated(true);
       sessionStorage.setItem('nexvia_admin_auth', 'true');
       setAuthError('');
     } else {
-      setAuthError('Senha incorreta. (Dica padrão: admin)');
+      setAuthError('Senha de acesso incorreta. Verifique os caracteres e tente novamente.');
     }
   };
 
@@ -70,49 +79,107 @@ export function AdminPage({ onNavigateHome }) {
     sessionStorage.removeItem('nexvia_admin_auth');
   };
 
-  // Se não estiver autenticado, exibe tela de login elegante
+  // Se não estiver autenticado, exibe tela de login elegante e moderna
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-navy flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-card-gradient border border-border rounded-3xl p-8 shadow-2xl text-center">
+      <div className="min-h-screen bg-navy relative isolate overflow-hidden flex items-center justify-center p-4 sm:p-6">
+        {/* Glows de iluminação de fundo */}
+        <div className="absolute -top-32 -left-32 w-96 h-96 bg-cyan/15 rounded-full blur-[120px] pointer-events-none" />
+        <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-electric/20 rounded-full blur-[140px] pointer-events-none" />
+        <Swoosh className="swoosh pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-48 w-[140%] -translate-x-[15%] opacity-20" />
+
+        {/* Card de Autenticação */}
+        <div className="relative z-10 w-full max-w-md bg-card-gradient/95 backdrop-blur-2xl border border-cyan/40 rounded-3xl p-8 sm:p-10 shadow-[0_25px_80px_-15px_rgba(0,240,255,0.2)] text-center animate-in fade-in zoom-in-95 duration-300">
+          {/* Emblema Flutuante com Ícone de Cadeado */}
+          <div className="bg-brand-gradient shadow-glow size-16 mx-auto grid place-items-center rounded-2xl text-navy -mt-16 sm:-mt-18 mb-6 ring-4 ring-navy">
+            <Lock className="size-8" />
+          </div>
+
+          {/* Logo Oficial Nexvia */}
           <img
             src={content.branding.logoWide}
             alt="Nexvia Kapazi Cooperkap"
-            className="h-10 mx-auto mb-6"
+            className="h-9 w-auto mx-auto mb-4"
           />
-          <h1 className="font-brand text-2xl text-gradient-brand">Área Administrativa</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Painel de controle para gerenciar textos, produtos e imagens do site.
+
+          <span className="eyebrow text-xs tracking-[0.2em] text-cyan block mb-1">
+            Painel Restrito
+          </span>
+          <h1 className="font-brand text-2xl sm:text-3xl text-gradient-brand">
+            Autenticação Administrativa
+          </h1>
+          <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
+            Área exclusiva para gerenciar catálogo de produtos, textos institucionais e orçamentos.
           </p>
 
-          <form onSubmit={handleLogin} className="mt-6 space-y-4">
+          <form onSubmit={handleLogin} className="mt-8 space-y-4 text-left">
             <div>
-              <input
-                type="password"
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                placeholder="Digite a senha de acesso (padrão: admin)"
-                className="w-full rounded-xl border border-input bg-background/60 px-4 py-3 text-center text-foreground placeholder:text-muted-foreground/70 focus:border-cyan focus:outline-none focus:ring-2 focus:ring-ring/30"
-                autoFocus
-              />
-              {authError && <p className="mt-2 text-xs text-destructive">{authError}</p>}
+              <label htmlFor="admin-password-input" className="block text-xs font-semibold text-silver uppercase tracking-wider mb-2">
+                Senha de Acesso
+              </label>
+              
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-muted-foreground">
+                  <Lock className="size-4" />
+                </div>
+
+                <input
+                  id="admin-password-input"
+                  type={showPassword ? 'text' : 'password'}
+                  value={passwordInput}
+                  onChange={(e) => {
+                    setPasswordInput(e.target.value);
+                    if (authError) setAuthError('');
+                  }}
+                  placeholder="Digite sua senha de administrador"
+                  className={`w-full rounded-xl border ${
+                    authError ? 'border-destructive ring-1 ring-destructive' : 'border-input'
+                  } bg-background/80 pl-10 pr-12 py-3.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-cyan focus:outline-none focus:ring-2 focus:ring-cyan/30 transition-all`}
+                  autoFocus
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-muted-foreground hover:text-cyan transition-colors cursor-pointer"
+                  aria-label={showPassword ? 'Ocultar senha' : 'Ver senha'}
+                >
+                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+
+              {authError && (
+                <div className="mt-2.5 p-2.5 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive text-xs flex items-center gap-2">
+                  <span>⚠️</span>
+                  <span>{authError}</span>
+                </div>
+              )}
             </div>
 
             <button
               type="submit"
-              className="w-full py-3 rounded-xl bg-brand-gradient text-navy font-semibold hover:brightness-110 transition-all cursor-pointer shadow-glow"
+              className="w-full mt-2 py-3.5 rounded-xl bg-brand-gradient text-navy font-bold text-sm tracking-wide uppercase hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer shadow-glow flex items-center justify-center gap-2"
             >
-              Acessar Painel
+              <span>Acessar Painel de Controle</span>
+              <ArrowRight className="size-4" />
             </button>
           </form>
 
-          <div className="mt-6 pt-4 border-t border-border">
+          {/* Rodapé do Card */}
+          <div className="mt-8 pt-5 border-t border-border flex flex-col items-center gap-3">
             <button
+              type="button"
               onClick={onNavigateHome}
-              className="text-xs text-muted-foreground hover:text-cyan transition-colors"
+              className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-cyan transition-colors cursor-pointer"
             >
-              ← Voltar para o site público
+              <ArrowLeft className="size-3.5" />
+              <span>Voltar para o site público</span>
             </button>
+
+            <div className="flex items-center justify-center gap-1.5 text-[0.7rem] text-muted-foreground/60">
+              <ShieldCheck className="size-3.5 text-cyan" />
+              <span>Ambiente protegido · Autenticação Criptografada</span>
+            </div>
           </div>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 export {
   ArrowRight,
+  ArrowLeft,
   Sparkles,
   LoaderCircle,
   Mail,
@@ -13,7 +14,11 @@ export {
   Building2,
   CalendarClock,
   Menu,
-  X
+  X,
+  Lock,
+  Eye,
+  EyeOff,
+  ShieldCheck
 } from 'lucide-react';
 
 export function WhatsAppIcon({ className = "size-5" }) {
@@ -63,4 +68,3 @@ export function Swoosh({ className }) {
     </svg>
   );
 }
-
