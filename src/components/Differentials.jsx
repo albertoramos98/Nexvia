@@ -1,13 +1,14 @@
 import React from 'react';
 import { SectionHeader } from './SectionHeader';
-import { Award, Handshake, Package, Palette } from './Icons';
+import { Award, Handshake, MapPin, Package, Palette } from './Icons';
 import { useSiteContent } from '../context/SiteContentContext';
 
 const iconMap = {
   Palette: Palette,
   Award: Award,
   Package: Package,
-  Handshake: Handshake
+  Handshake: Handshake,
+  MapPin: MapPin
 };
 
 export function Differentials() {

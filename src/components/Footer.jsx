@@ -24,7 +24,7 @@ export function Footer({ onOpenPrivacy, onNavigateAdmin }) {
 
         <p className="font-brand text-gradient-brand text-2xl">{footer.slogan}</p>
 
-        <div className="flex flex-col gap-2 text-sm text-muted-foreground sm:flex-row sm:gap-6">
+        <div className="flex flex-col gap-2 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:justify-center sm:gap-6">
           <a
             href={getWhatsAppUrl()}
             target="_blank"
@@ -40,6 +40,19 @@ export function Footer({ onOpenPrivacy, onNavigateAdmin }) {
           >
             {contact.email}
           </a>
+          {contact.cnpj && (
+            <span>CNPJ: {contact.cnpj}</span>
+          )}
+          {contact.website && (
+            <a
+              href={`https://${contact.website.replace(/^https?:\/\//, '')}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-cyan hover:underline"
+            >
+              {contact.website}
+            </a>
+          )}
         </div>
 
         {/* Links Institucionais, LGPD e Acesso Admin */}
@@ -52,9 +65,7 @@ export function Footer({ onOpenPrivacy, onNavigateAdmin }) {
             Política de Privacidade e LGPD
           </button>
           <span>·</span>
-          <span>Atendimento Exclusivo para Pessoa Jurídica (CNPJ)</span>
-          <span>·</span>
-          <span>Recife e Região Metropolitana</span>
+          <span>Recife, Região Metropolitana e Pernambuco</span>
           <span>·</span>
           <button
             type="button"

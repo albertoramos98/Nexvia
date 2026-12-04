@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { defaultSiteContent } from '../data/defaultSiteContent';
 
-const STORAGE_KEY = 'nexvia_site_content';
+const STORAGE_KEY = 'nexvia_site_content_v2';
 
 const SiteContentContext = createContext(null);
 

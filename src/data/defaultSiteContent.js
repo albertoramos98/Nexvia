@@ -6,6 +6,8 @@ export const defaultSiteContent = {
     phoneRaw: CONTACT_INFO.phoneRaw,
     phoneFormatted: CONTACT_INFO.phoneFormatted,
     email: CONTACT_INFO.email,
+    cnpj: CONTACT_INFO.cnpj,
+    website: CONTACT_INFO.website,
     defaultMessage: CONTACT_INFO.defaultWhatsAppMessage
   },
 
@@ -17,80 +19,94 @@ export const defaultSiteContent = {
 
   // Seção Hero
   hero: {
-    eyebrow: 'Distribuidores e representante oficial · Recife e região',
+    eyebrow: 'Distribuidores e representantes comerciais · Recife, RMR e Pernambuco',
     titlePart1: 'Pisos e tapetes que ',
     titleHighlight1: 'protegem',
     titlePart2: ', ',
     titleHighlight2: 'valorizam',
     titleEnd: ' e duram',
     subtitle:
-      'Soluções para empresas, condomínios, academias, escolas e comércios. Personalizamos com a sua marca e indicamos o produto certo para cada ambiente.',
+      'Soluções em tapetes, capachos personalizados, pisos e revestimentos para empresas, instituições e residências em todo o estado de Pernambuco.',
     slogan: '— A Escolha que fica! —',
     ctaWhatsapp: 'Falar no WhatsApp',
     ctaCatalog: 'Ver catálogo'
   },
 
-  // Seção Quem Somos
+  // Seção Quem Somos (Apresentação Institucional + Princípios e Relacionamentos)
   about: {
-    eyebrow: 'Quem somos',
-    titlePart1: 'Distribuidores e representante oficial da ',
-    titleHighlight: 'maior indústria de tapetes',
-    titleEnd: ' da América Latina',
+    eyebrow: 'Apresentação Institucional · Quem somos',
+    titlePart1: 'Distribuidores e representantes oficiais ',
+    titleHighlight: 'Kapazi Cooperkap',
+    titleEnd: ' em Pernambuco',
     text:
-      'A Nexvia é distribuidora e representante oficial Kapazi Cooperkap, a maior indústria de tapetes da América Latina, atuando em Recife e em toda a região metropolitana.',
+      'Somos distribuidores e representantes comerciais da Kapazi Cooperkap, com atuação em Recife, Região Metropolitana e em todo o estado de Pernambuco. Oferecemos soluções em tapetes, capachos personalizados, pisos e revestimentos para empresas, instituições e residências.',
     cards: [
       {
         icon: 'Award',
-        title: 'Distribuidores e representante oficial',
-        text: 'Distribuidores e representante oficial Kapazi Cooperkap, a maior indústria de tapetes da América Latina.'
+        title: 'Nossa Missão',
+        text: 'Oferecer soluções que transformem ambientes, promovendo segurança, conforto, funcionalidade e valorização dos espaços, por meio de um atendimento consultivo e personalizado.'
       },
       {
         icon: 'MapPin',
-        title: 'Recife e região metropolitana',
-        text: 'Atuação em Recife e em toda a região metropolitana.'
+        title: 'Nossa Visão',
+        text: 'Ser reconhecida como referência em soluções para ambientes em Pernambuco, pela excelência no atendimento, qualidade dos produtos e construção de parcerias duradouras.'
       },
       {
         icon: 'Handshake',
-        title: 'Atendimento próximo',
-        text: 'Orientação direta para escolher o produto certo para o seu espaço.'
+        title: 'Nosso Propósito',
+        text: 'Transformar ambientes e construir conexões que gerem valor para pessoas e negócios.'
       }
-    ]
+    ],
+    valuesTitle: 'Nossos Valores',
+    values: [
+      'Fé e propósito: princípios cristãos que orientam nossa conduta.',
+      'Ética, integridade e transparência.',
+      'Respeito e compromisso com o cliente.',
+      'Excelência no atendimento.',
+      'Qualidade e inovação.',
+      'Responsabilidade nas relações comerciais.',
+      'Aprendizado e crescimento compartilhado.'
+    ],
+    commitmentTitle: 'Nosso Compromisso',
+    commitmentText:
+      'Construir relacionamentos de confiança, nos quais clientes e parceiros possam crescer, evoluir e alcançar novos resultados.',
+    commitmentTagline: 'Conexões que transformam espaços.'
   },
 
-  // Seção de Categorias
+  // Seção de Categorias (6 linhas oficiais)
   categories: CATEGORIES,
 
-  // Catálogo com os 30 produtos completos
+  // Catálogo com as 31 soluções completas
   products: PRODUCTS.map((p) => ({
     ...p,
     image: PRODUCT_IMAGES[p.slug] || '/assets/cleankap-BzrHMsYl.webp'
   })),
 
-  // Seção Por que a Nexvia (Diferenciais)
+  // Seção Por que a Nexvia (Diferenciais oficiais do portfólio)
   differentials: {
     eyebrow: 'Por que a Nexvia',
-    titlePart1: 'Qualidade que ',
-    titleHighlight: 'fica',
+    titlePart1: 'Nossos ',
+    titleHighlight: 'diferenciais',
     cards: [
       {
         icon: 'Palette',
-        title: 'Personalização com sua marca',
-        text: 'Tapetes com logo e cores da sua empresa, com impressão de alta definição em até 24 cores.'
+        title: 'Atendimento consultivo e personalizado',
+        text: 'Atendimento consultivo e soluções personalizadas para cada ambiente, com opções exclusivas com a sua marca.'
       },
       {
         icon: 'Award',
-        title: 'Garantia de fábrica',
-        text: 'Produtos Kapazi Cooperkap com garantia de 3 meses a 10 anos, conforme a linha.'
+        title: 'Direto da indústria',
+        text: 'Produtos originais Kapazi Cooperkap, direto da indústria, com garantia de fábrica de até 10 anos.'
       },
       {
-        icon: 'Package',
-        title: 'Linha nacional e importada',
-        text: 'Portfólio completo para equilibrar desempenho, estética e investimento.'
+        icon: 'MapPin',
+        title: 'Recife, RMR e Pernambuco',
+        text: 'Atendimento ágil em Recife, Região Metropolitana e em todo o estado de Pernambuco.'
       },
       {
         icon: 'Handshake',
-        title: 'Atendimento consultivo',
-        text: 'Analisamos o ambiente e o fluxo de pessoas para indicar a solução certa.'
+        title: 'Do orçamento ao pós-venda',
+        text: 'Acompanhamento comercial dedicado em todas as etapas, do orçamento ao pós-venda.'
       }
     ]
   },
@@ -127,14 +143,14 @@ export const defaultSiteContent = {
 
   // Aviso CNPJ
   cnpj: {
-    title: 'Atendimento exclusivo para CNPJ',
-    text: 'Valores exclusivos para faturamento em pessoa jurídica (CNPJ).'
+    title: 'Atendimento corporativo e faturamento CNPJ',
+    text: 'Condições e valores exclusivos para empresas, condomínios e instituições com faturamento em pessoa jurídica (CNPJ: 70.397.458/0001-01).'
   },
 
   // Rodapé
   footer: {
     slogan: 'A Escolha que fica!',
     copyright:
-      'Nexvia – Kapazi Cooperkap. Distribuidores e representante oficial · Recife e região metropolitana.'
+      'Nexvia – Kapazi Cooperkap. Distribuidores e representantes comerciais · Recife, Região Metropolitana e Pernambuco.'
   }
 };

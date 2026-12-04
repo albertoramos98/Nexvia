@@ -30,7 +30,7 @@ export function Categories({ onSelectCategory }) {
           text="Da recepção à quadra, escolha a categoria e veja os produtos indicados."
         />
 
-        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {categories.map((category, idx) => {
             const count = products.filter((p) => p.category === category.id).length;
             const coverImage =

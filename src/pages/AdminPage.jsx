@@ -1,20 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useSiteContent } from '../context/SiteContentContext';
+import { getProductImage } from '../data/products';
+import '../styles/admin.css';
 import {
   ArrowRight,
   ArrowLeft,
   Package,
-  Palette,
-  Sparkles,
-  Building2,
-  Mail,
-  Award,
-  CalendarClock,
-  Menu,
-  X,
-  MapPin,
-  Handshake,
-  Truck,
   Lock,
   Eye,
   EyeOff,
@@ -32,17 +23,32 @@ import {
   Layers,
   FileText,
   Activity,
-  Database,
-  Sliders,
   LogOut,
   Settings,
-  Info,
   ImageIcon,
   CheckCircle2,
   AlertCircle,
-  Filter,
-  WhatsAppIcon
+  X,
+  WhatsAppIcon,
+  Building2,
+  Sparkles
 } from '../components/Icons';
+
+const NAV_ITEMS = [
+  { id: 'overview', label: 'Visão Geral', shortLabel: 'Início', icon: Sparkles },
+  { id: 'produtos', label: 'Catálogo de Produtos', shortLabel: 'Produtos', icon: Package },
+  { id: 'categorias', label: 'Linhas & Categorias', shortLabel: 'Linhas', icon: Layers },
+  { id: 'textos', label: 'Textos & Contato', shortLabel: 'Conteúdo', icon: FileText },
+  { id: 'sistema', label: 'Ads & Backup', shortLabel: 'Sistema', icon: Settings }
+];
+
+const CONTENT_SECTIONS = [
+  { id: 'hero', label: 'Topo (Hero)' },
+  { id: 'contact', label: 'Contato & CNPJ' },
+  { id: 'about', label: 'Quem Somos & Valores' },
+  { id: 'differentials', label: 'Diferenciais' },
+  { id: 'deadlines', label: 'Prazos' }
+];
 
 export function AdminPage({ onNavigateHome }) {
   const {
@@ -57,133 +63,211 @@ export function AdminPage({ onNavigateHome }) {
     importJSON
   } = useSiteContent();
 
-  // Autenticação simples por senha mestre
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return sessionStorage.getItem('nexvia_admin_auth') === 'true';
-  });
+  // Autenticação
+  const [isAuthenticated, setIsAuthenticated] = useState(
+    () => sessionStorage.getItem('nexvia_admin_auth') === 'true'
+  );
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  // Navegação Principal no Painel
-  const [activeTab, setActiveTab] = useState('produtos'); // 'produtos', 'categorias', 'textos', 'ads', 'backup'
-  const [activeTextSubTab, setActiveTextSubTab] = useState('hero'); // 'hero', 'about', 'deadlines', 'cnpj', 'contact'
-  const [toastMessage, setToastMessage] = useState('');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Navegação e feedback (Heurística 1: Visibilidade do status)
+  const [activeTab, setActiveTab] = useState('overview');
+  const [activeContentTab, setActiveContentTab] = useState('hero');
+  const [toast, setToast] = useState(null);
+  const [lastSavedAt, setLastSavedAt] = useState(null);
+  const [copiedKey, setCopiedKey] = useState('');
 
-  // Filtros da aba de produtos
+  // Filtros de produtos
   const [productSearch, setProductSearch] = useState('');
   const [productCategoryFilter, setProductCategoryFilter] = useState('todos');
 
-  // Modal de edição / criação de produto
+  // Modal de produto e validação inline (Heurística 5: Prevenção de erros)
   const [editingProduct, setEditingProduct] = useState(null);
   const [isNewProduct, setIsNewProduct] = useState(false);
-  const [copiedKey, setCopiedKey] = useState('');
+  const [productFormError, setProductFormError] = useState('');
 
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(''), 3500);
+  // Modal de confirmação próprio (Heurística 3: Controle e liberdade, sem window.confirm)
+  const [confirmDialog, setConfirmDialog] = useState(null);
+
+  const notify = (message) => {
+    setToast(message);
+    setLastSavedAt(
+      new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    );
   };
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3200);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  // Fechar modais com ESC (Heurística 3 e 7)
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (confirmDialog) setConfirmDialog(null);
+        else if (editingProduct) setEditingProduct(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmDialog, editingProduct]);
 
   const handleLogin = (e) => {
     e.preventDefault();
-    const MASTER_PASSWORD = 'Alu241179*';
-
-    if (passwordInput.trim() === MASTER_PASSWORD) {
+    if (passwordInput.trim() === 'Alu241179*') {
       setIsAuthenticated(true);
       sessionStorage.setItem('nexvia_admin_auth', 'true');
       setAuthError('');
     } else {
-      setAuthError('Senha de acesso incorreta. Verifique os caracteres e tente novamente.');
+      setAuthError('Senha incorreta. Confira maiúsculas, minúsculas e caracteres especiais.');
     }
   };
 
   const handleLogout = () => {
     setIsAuthenticated(false);
     sessionStorage.removeItem('nexvia_admin_auth');
+    setPasswordInput('');
   };
 
-  const copyToClipboard = (text, key) => {
-    navigator.clipboard.writeText(text);
+  const copyToClipboard = (text, key, label) => {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text);
+    }
     setCopiedKey(key);
-    showToast(`Copiado: "${text}"`);
+    notify(`${label} copiado para a área de transferência.`);
     setTimeout(() => setCopiedKey(''), 2000);
   };
 
-  // Filtragem de produtos otimizada
+  const resolveCategoryCover = (coverSlugOrUrl) => {
+    if (!coverSlugOrUrl) return '/assets/cleankap-BzrHMsYl.webp';
+    if (
+      coverSlugOrUrl.startsWith('/') ||
+      coverSlugOrUrl.startsWith('http') ||
+      coverSlugOrUrl.startsWith('data:')
+    ) {
+      return coverSlugOrUrl;
+    }
+    const found = content.products.find((p) => p.slug === coverSlugOrUrl);
+    return found?.image || getProductImage(coverSlugOrUrl);
+  };
+
   const filteredProducts = useMemo(() => {
+    const q = productSearch.toLowerCase().trim();
     return content.products.filter((p) => {
-      const q = productSearch.toLowerCase().trim();
       const matchSearch =
         !q ||
         p.name.toLowerCase().includes(q) ||
         p.description.toLowerCase().includes(q) ||
-        p.spec.toLowerCase().includes(q) ||
-        p.origin.toLowerCase().includes(q);
+        (p.spec && p.spec.toLowerCase().includes(q)) ||
+        (p.origin && p.origin.toLowerCase().includes(q));
       const matchCat = productCategoryFilter === 'todos' || p.category === productCategoryFilter;
       return matchSearch && matchCat;
     });
   }, [content.products, productSearch, productCategoryFilter]);
 
-  // Upload de imagem no modal (converte para Base64)
+  const openNewProductModal = () => {
+    setProductFormError('');
+    setEditingProduct({
+      name: '',
+      slug: '',
+      category: content.categories[0]?.id || 'entrada',
+      description: '',
+      spec: '8 mm',
+      warranty: '1 ano',
+      origin: 'Nacional',
+      image: '/assets/cleankap-BzrHMsYl.webp'
+    });
+    setIsNewProduct(true);
+  };
+
+  const openEditProductModal = (product) => {
+    setProductFormError('');
+    setEditingProduct({ ...product });
+    setIsNewProduct(false);
+  };
+
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) {
-        alert('Aviso: Imagens acima de 2MB podem deixar o salvamento mais lento. Recomendamos imagens otimizadas.');
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setEditingProduct((prev) => ({ ...prev, image: reader.result }));
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (file.size > 2.5 * 1024 * 1024) {
+      setProductFormError('Imagem maior que 2,5 MB. Use uma imagem otimizada para manter o site rápido.');
+      return;
     }
+    setProductFormError('');
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setEditingProduct((prev) => ({ ...prev, image: reader.result }));
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSaveProduct = (e) => {
     e.preventDefault();
     if (!editingProduct.name.trim()) {
-      alert('Informe o nome do produto.');
+      setProductFormError('Informe o nome do produto antes de salvar.');
+      return;
+    }
+    if (!editingProduct.description.trim()) {
+      setProductFormError('Informe uma descrição comercial para o produto.');
       return;
     }
 
     if (isNewProduct) {
-      const slug =
-        editingProduct.slug ||
-        editingProduct.name
-          .toLowerCase()
-          .replace(/[^\w\s-]/g, '')
-          .replace(/\s+/g, '-');
-      addProduct({ ...editingProduct, slug });
-      showToast(`Produto "${editingProduct.name}" cadastrado com sucesso!`);
+      addProduct(editingProduct);
+      notify(`Produto "${editingProduct.name.trim()}" adicionado ao catálogo.`);
     } else {
       updateProduct(editingProduct.slug, editingProduct);
-      showToast(`Produto "${editingProduct.name}" atualizado com sucesso!`);
+      notify(`Produto "${editingProduct.name.trim()}" atualizado.`);
     }
     setEditingProduct(null);
+    setProductFormError('');
   };
 
-  const handleDeleteProduct = (product) => {
-    if (window.confirm(`Tem certeza que deseja excluir o produto "${product.name}" do catálogo?`)) {
-      deleteProduct(product.slug);
-      showToast(`Produto "${product.name}" removido.`);
-    }
+  const requestDeleteProduct = (product) => {
+    setConfirmDialog({
+      title: `Excluir "${product.name}"?`,
+      description:
+        'Este produto será removido do catálogo público imediatamente. Você poderá restaurar os dados originais de fábrica na aba Sistema se precisar.',
+      confirmLabel: 'Sim, excluir produto',
+      onConfirm: () => {
+        deleteProduct(product.slug);
+        setConfirmDialog(null);
+        notify(`Produto "${product.name}" removido do catálogo.`);
+      }
+    });
+  };
+
+  const requestResetDefaults = () => {
+    setConfirmDialog({
+      title: 'Restaurar dados originais?',
+      description:
+        'Todas as edições salvas neste navegador serão substituídas pelo portfólio oficial atual (31 produtos, 6 linhas e dados de contato do PDF).',
+      confirmLabel: 'Restaurar padrões',
+      onConfirm: () => {
+        resetToDefaults();
+        setConfirmDialog(null);
+        notify('Portfólio original restaurado com sucesso.');
+      }
+    });
   };
 
   const handleImportFile = (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const res = importJSON(event.target.result);
-        if (res.success) {
-          showToast('Backup importado com sucesso!');
-        } else {
-          alert('Erro ao importar arquivo: ' + res.error);
-        }
-      };
-      reader.readAsText(file);
-    }
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const res = importJSON(event.target.result);
+      if (res.success) {
+        notify('Backup importado com sucesso.');
+      } else {
+        notify(`Não foi possível importar: ${res.error}`);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
   };
 
   const handleTestAdsConversion = () => {
@@ -192,1343 +276,1672 @@ export function AdminPage({ onNavigateHome }) {
         event_category: 'test',
         event_label: 'Painel Admin'
       });
-      showToast('Disparo de teste da conversão "ads_conversion_Solicitar_cota_o_1" enviado ao Google Ads!');
+      notify('Evento de teste "ads_conversion_Solicitar_cota_o_1" disparado para AW-18600283275.');
     } else {
-      showToast('gtag simulado com sucesso! (ID: AW-18600283275)');
+      notify('Tag AW-18600283275 pronta — ambiente local sem gtag ativo.');
     }
   };
 
   // =========================================================================
-  // 1. TELA DE LOGIN REDESENHADA (ALTO PADRÃO, EQUILIBRADA E MODERNA)
+  // TELA DE LOGIN (MOBILE-FIRST, LIMPA E PADRONIZADA)
   // =========================================================================
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-navy text-foreground relative flex items-center justify-center p-4 sm:p-6 lg:p-8 overflow-hidden select-none">
-        {/* Glows sutis de iluminação ambiente */}
-        <div className="absolute top-1/4 -left-20 w-96 h-96 bg-cyan/15 rounded-full blur-[140px] pointer-events-none" />
-        <div className="absolute bottom-1/4 -right-20 w-96 h-96 bg-electric/20 rounded-full blur-[160px] pointer-events-none" />
-
-        {/* Card de Autenticação */}
-        <div className="relative z-10 w-full max-w-lg bg-card-gradient/95 backdrop-blur-2xl border border-border/80 rounded-3xl p-8 sm:p-12 shadow-[0_30px_90px_-20px_rgba(0,0,0,0.8)] text-center animate-in fade-in duration-300">
-          {/* Barra superior de acento com gradiente de alta precisão */}
-          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-transparent via-cyan to-transparent opacity-80" />
-
-          {/* Logo Oficial Nexvia */}
-          <div className="mb-8">
+      <div className="adm-root adm-login-page">
+        <div className="adm-login-card">
+          <div className="adm-login-brand">
             <img
               src={content.branding.logoWide}
               alt="Nexvia Kapazi Cooperkap"
-              className="h-10 sm:h-11 w-auto mx-auto drop-shadow-md"
+              className="adm-login-logo"
             />
-          </div>
-
-          {/* Emblema de Status e Título */}
-          <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-cyan/10 border border-cyan/25 text-cyan text-xs font-semibold uppercase tracking-wider">
-              <span className="size-2 rounded-full bg-cyan animate-pulse" />
-              <span>Painel de Gestão Restrito</span>
-            </div>
-
-            <h1 className="font-brand text-2xl sm:text-3xl text-gradient-brand">
-              Acesso Administrativo
-            </h1>
-
-            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-sm mx-auto">
-              Ambiente de gerenciamento de produtos, categorias, dados de contato e campanhas de Google Ads.
+            <span className="adm-login-pill">
+              <span className="adm-dot-live" />
+              Painel Administrativo
+            </span>
+            <h1 className="adm-login-title">Entrar na gestão</h1>
+            <p className="adm-login-subtitle">
+              Gerencie os {content.products.length} produtos, {content.categories.length} linhas,
+              textos institucionais e contatos do site.
             </p>
           </div>
 
-          {/* Formulário de Login */}
-          <form onSubmit={handleLogin} className="mt-8 space-y-6 text-left">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label
-                  htmlFor="admin-password"
-                  className="text-xs font-semibold uppercase tracking-wider text-silver/80 flex items-center gap-1.5"
-                >
-                  <Lock className="size-3.5 text-cyan" />
-                  <span>Senha Mestra</span>
+          <form onSubmit={handleLogin} className="adm-form-stack" noValidate>
+            <div className="adm-field">
+              <div className="adm-label-row">
+                <label htmlFor="adm-pass" className="adm-label">
+                  Senha de acesso
                 </label>
-                <span className="text-[0.7rem] text-muted-foreground">Acesso Exclusivo</span>
+                <span className="adm-hint">Uso restrito</span>
               </div>
 
-              <div className="relative flex items-center">
+              <div className="adm-input-wrap">
+                <span className="adm-input-icon-left" aria-hidden="true">
+                  <Lock className="size-4" />
+                </span>
                 <input
-                  id="admin-password"
+                  id="adm-pass"
                   type={showPassword ? 'text' : 'password'}
                   value={passwordInput}
                   onChange={(e) => {
                     setPasswordInput(e.target.value);
                     if (authError) setAuthError('');
                   }}
-                  placeholder="Digite sua senha de acesso"
-                  className={`w-full h-12 rounded-2xl border ${
-                    authError ? 'border-destructive ring-2 ring-destructive/30' : 'border-input'
-                  } bg-background/80 pl-4 pr-12 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-cyan focus:outline-none focus:ring-4 focus:ring-cyan/20 transition-all`}
+                  placeholder="Digite a senha do painel"
+                  autoComplete="current-password"
                   autoFocus
+                  className={`adm-input adm-input-has-left adm-input-has-right ${
+                    authError ? 'adm-input-error' : ''
+                  }`}
                 />
-
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-2 p-2 rounded-xl text-muted-foreground hover:text-cyan hover:bg-foreground/5 transition-colors cursor-pointer"
-                  title={showPassword ? 'Ocultar senha' : 'Exibir senha'}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="adm-input-action-right"
+                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
                 >
                   {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
               </div>
 
               {authError && (
-                <div className="mt-3 p-3.5 rounded-xl bg-destructive/15 border border-destructive/30 text-destructive text-xs flex items-center gap-2.5 animate-in fade-in">
-                  <AlertCircle className="size-4 shrink-0" />
+                <div className="adm-alert adm-alert-danger" role="alert" style={{ marginTop: 8 }}>
+                  <AlertCircle className="size-4 shrink-0" style={{ marginTop: 2 }} />
                   <span>{authError}</span>
                 </div>
               )}
             </div>
 
-            <button
-              type="submit"
-              className="w-full h-12 rounded-2xl bg-brand-gradient text-navy font-bold text-sm uppercase tracking-wider hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer shadow-glow flex items-center justify-center gap-2"
-            >
-              <span>Entrar no Painel</span>
+            <button type="submit" className="adm-btn adm-btn-primary adm-btn-full">
+              <span>Acessar painel</span>
               <ArrowRight className="size-4" />
             </button>
           </form>
 
-          {/* Rodapé do Card */}
-          <div className="mt-8 pt-6 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
+          <div className="adm-login-footer">
             <button
               type="button"
               onClick={onNavigateHome}
-              className="inline-flex items-center gap-1.5 hover:text-cyan transition-colors cursor-pointer"
+              className="adm-btn adm-btn-ghost adm-btn-sm"
             >
               <ArrowLeft className="size-3.5" />
-              <span>Voltar ao site público</span>
+              <span>Voltar ao site</span>
             </button>
 
-            <div className="inline-flex items-center gap-1.5 text-muted-foreground/70">
-              <ShieldCheck className="size-3.5 text-cyan" />
-              <span>Sessão Criptografada</span>
-            </div>
+            <span
+              className="adm-hint"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            >
+              <ShieldCheck className="size-4" style={{ color: 'var(--adm-cyan)' }} />
+              Sessão protegida
+            </span>
           </div>
         </div>
       </div>
     );
   }
 
-  // =========================================================================
-  // 2. PAINEL DE CONTROLE PRINCIPAL COM LAYOUT ERGONÔMICO (SIDEBAR + WORKSPACE)
-  // =========================================================================
-  const navigationItems = [
-    {
-      id: 'produtos',
-      label: 'Catálogo de Produtos',
-      shortLabel: 'Produtos',
-      icon: Package,
-      badge: `${content.products.length}`
-    },
-    {
-      id: 'categorias',
-      label: 'Linhas & Categorias',
-      shortLabel: 'Categorias',
-      icon: Layers,
-      badge: `${content.categories.length}`
-    },
-    {
-      id: 'textos',
-      label: 'Textos & Conteúdo',
-      shortLabel: 'Conteúdo',
-      icon: FileText,
-      badge: '5 seções'
-    },
-    {
-      id: 'ads',
-      label: 'Google Ads & Leads',
-      shortLabel: 'Google Ads',
-      icon: Activity,
-      badge: 'Ativo'
-    },
-    {
-      id: 'backup',
-      label: 'Backup & Dados',
-      shortLabel: 'Backup',
-      icon: Database
-    }
-  ];
+  const currentNav = NAV_ITEMS.find((i) => i.id === activeTab) || NAV_ITEMS[0];
 
+  // =========================================================================
+  // PAINEL AUTENTICADO (MOBILE-FIRST + SIDEBAR DESKTOP)
+  // =========================================================================
   return (
-    <div className="min-h-screen bg-navy text-foreground flex flex-col md:flex-row antialiased">
-      {/* Toast Flutuante */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-brand-gradient text-navy font-bold text-xs sm:text-sm px-5 py-3 rounded-2xl shadow-glow flex items-center gap-2 animate-in fade-in slide-in-from-bottom-4 duration-300">
-          <CheckCircle2 className="size-4 text-navy shrink-0" />
-          <span>{toastMessage}</span>
+    <div className="adm-root adm-shell">
+      {/* Toast Acessível */}
+      {toast && (
+        <div className="adm-toast" role="status" aria-live="polite">
+          <CheckCircle2 className="size-5 shrink-0" style={{ color: 'var(--adm-cyan)' }} />
+          <span>{toast}</span>
         </div>
       )}
 
-      {/* Barra de Topo Mobile */}
-      <div className="md:hidden glass sticky top-0 z-40 border-b border-border bg-navy/95 px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded-xl bg-foreground/5 text-foreground hover:bg-foreground/10"
-          >
-            {mobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-          </button>
-          <img src={content.branding.logoWide} alt="Nexvia" className="h-7 w-auto" />
+      {/* TOPBAR MOBILE (< 1024px) */}
+      <header className="adm-mobile-topbar">
+        <div className="adm-mobile-topbar-left">
+          <img
+            src={content.branding.logoWide}
+            alt="Nexvia"
+            className="adm-mobile-topbar-logo"
+          />
+          <span className="adm-mobile-topbar-divider" aria-hidden="true" />
+          <span className="adm-mobile-topbar-title">{currentNav.shortLabel}</span>
         </div>
 
-        <button
-          onClick={handleLogout}
-          className="p-2 rounded-xl text-xs text-muted-foreground hover:text-foreground"
-          title="Sair"
-        >
-          <LogOut className="size-4" />
-        </button>
-      </div>
+        <div className="adm-mobile-topbar-actions">
+          <button
+            type="button"
+            onClick={onNavigateHome}
+            className="adm-icon-btn"
+            aria-label="Abrir site público"
+            title="Ver site público"
+          >
+            <ExternalLink className="size-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="adm-icon-btn adm-icon-btn-danger"
+            aria-label="Sair do painel"
+            title="Sair"
+          >
+            <LogOut className="size-4" />
+          </button>
+        </div>
+      </header>
 
-      {/* ===================================================================== */}
-      {/* SIDEBAR DE NAVEGAÇÃO MODERNA (DESKTOP & DRAWER MOBILE)               */}
-      {/* ===================================================================== */}
-      <aside
-        className={`fixed md:sticky top-0 left-0 z-40 h-screen w-72 bg-navy border-r border-border shrink-0 flex flex-col justify-between transition-transform duration-300 ${
-          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
-        }`}
-      >
-        {/* Cabeçalho da Sidebar */}
-        <div className="p-6 border-b border-border/80">
-          <div className="flex items-center justify-between">
+      {/* SIDEBAR DESKTOP (>= 1024px) */}
+      <aside className="adm-sidebar" aria-label="Navegação administrativa">
+        <div>
+          <div className="adm-sidebar-header">
             <img
               src={content.branding.logoWide}
-              alt="Nexvia"
-              className="h-8 w-auto cursor-pointer hover:opacity-90 transition-opacity"
+              alt="Nexvia Kapazi Cooperkap"
+              className="adm-sidebar-logo"
               onClick={onNavigateHome}
             />
-            <button
-              onClick={() => setMobileMenuOpen(false)}
-              className="md:hidden p-1.5 rounded-lg text-muted-foreground hover:text-foreground"
-            >
-              <X className="size-4" />
-            </button>
+            <div className="adm-sidebar-status">
+              <span className="adm-dot-live" />
+              <span>Gestão Oficial Nexvia</span>
+            </div>
           </div>
 
-          <div className="mt-3 flex items-center gap-2">
-            <span className="size-2 rounded-full bg-cyan animate-pulse" />
-            <span className="text-[0.7rem] uppercase tracking-wider font-semibold text-cyan">
-              Painel de Gestão Oficial
-            </span>
-          </div>
-        </div>
+          <nav className="adm-sidebar-nav">
+            <span className="adm-sidebar-group-label">Menu principal</span>
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              const badge =
+                item.id === 'produtos'
+                  ? content.products.length
+                  : item.id === 'categorias'
+                    ? content.categories.length
+                    : item.id === 'sistema'
+                      ? 'Ads ON'
+                      : null;
 
-        {/* Lista de Navegação Principal */}
-        <div className="flex-1 overflow-y-auto px-4 py-6 space-y-2">
-          <p className="px-3 text-[0.65rem] font-bold text-muted-foreground uppercase tracking-widest mb-3">
-            Módulos do Sistema
-          </p>
-
-          {navigationItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => {
-                  setActiveTab(item.id);
-                  setMobileMenuOpen(false);
-                }}
-                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-xs font-semibold transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-brand-gradient text-navy font-bold shadow-glow scale-[1.01]'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Icon className={`size-4.5 ${isActive ? 'text-navy' : 'text-cyan'}`} />
-                  <span>{item.label}</span>
-                </div>
-
-                {item.badge && (
-                  <span
-                    className={`text-[0.65rem] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                      isActive
-                        ? 'bg-navy/20 text-navy'
-                        : 'bg-cyan/10 text-cyan border border-cyan/20'
-                    }`}
-                  >
-                    {item.badge}
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className="adm-sidebar-link"
+                >
+                  <span className="adm-sidebar-link-main">
+                    <Icon className="size-4 shrink-0" />
+                    <span>{item.label}</span>
                   </span>
-                )}
-              </button>
-            );
-          })}
+                  {badge && <span className="adm-sidebar-badge">{badge}</span>}
+                </button>
+              );
+            })}
+          </nav>
         </div>
 
-        {/* Rodapé da Sidebar */}
-        <div className="p-4 border-t border-border/80 space-y-2 bg-navy-soft/30">
+        <div className="adm-sidebar-footer">
+          {lastSavedAt && (
+            <div className="adm-autosave-pill" style={{ justifyContent: 'center' }}>
+              <Check className="size-3.5" />
+              <span>Salvo às {lastSavedAt}</span>
+            </div>
+          )}
+
           <button
+            type="button"
             onClick={onNavigateHome}
-            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-border text-xs text-muted-foreground hover:text-foreground hover:border-cyan/40 transition-all cursor-pointer"
+            className="adm-btn adm-btn-ghost adm-btn-sm adm-btn-full"
           >
-            <span className="flex items-center gap-2">
-              <ExternalLink className="size-3.5 text-cyan" />
-              <span>Ver Site Público</span>
-            </span>
-            <span className="text-[0.65rem] text-muted-foreground">↗</span>
+            <ExternalLink className="size-3.5" />
+            <span>Ver site público</span>
           </button>
 
           <button
+            type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all cursor-pointer"
+            className="adm-btn adm-btn-danger adm-btn-sm adm-btn-full"
           >
             <LogOut className="size-3.5" />
-            <span>Encerrar Sessão</span>
+            <span>Sair do painel</span>
           </button>
         </div>
       </aside>
 
-      {/* ===================================================================== */}
-      {/* WORKSPACE PRINCIPAL (CANVAS ESPAÇOSO E PROPORCIONADO)                 */}
-      {/* ===================================================================== */}
-      <main className="flex-1 min-w-0 bg-background/50 overflow-y-auto">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-10 space-y-8">
-          {/* ================================================================= */}
-          {/* ABA 1: CATÁLOGO DE PRODUTOS                                       */}
-          {/* ================================================================= */}
-          {activeTab === 'produtos' && (
-            <div className="space-y-6">
-              {/* Cabeçalho da Aba */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border">
+      {/* CONTEÚDO PRINCIPAL */}
+      <main className="adm-main">
+        <div className="adm-container">
+          {/* =============================================================== */}
+          {/* 1. VISÃO GERAL (DASHBOARD INICIAL — HEURÍSTICA 1 E 7)           */}
+          {/* =============================================================== */}
+          {activeTab === 'overview' && (
+            <>
+              <div className="adm-page-header">
                 <div>
-                  <span className="eyebrow text-xs tracking-wider text-cyan block mb-1">
-                    Gestão de Catálogo
-                  </span>
-                  <h2 className="font-brand text-2xl sm:text-3xl text-gradient-brand">
-                    Produtos Cadastrados ({content.products.length})
-                  </h2>
-                  <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                    Edite fotos, especificações, garantias e crie novos itens para o catálogo oficial.
+                  <p className="adm-page-eyebrow">Painel de Controle</p>
+                  <h1 className="adm-page-title">Visão Geral</h1>
+                  <p className="adm-page-desc">
+                    Resumo do portfólio ativo no site. Todas as alterações feitas aqui atualizam o
+                    site imediatamente.
                   </p>
                 </div>
 
-                <button
-                  onClick={() => {
-                    setEditingProduct({
-                      name: '',
-                      slug: '',
-                      category: 'entrada',
-                      description: '',
-                      spec: '8 mm',
-                      warranty: '1 ano',
-                      origin: 'Nacional',
-                      image: '/assets/cleankap-BzrHMsYl.webp'
-                    });
-                    setIsNewProduct(true);
-                  }}
-                  className="px-5 py-3 rounded-2xl bg-brand-gradient text-navy font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer shadow-glow flex items-center justify-center gap-2"
-                >
-                  <Plus className="size-4 text-navy stroke-[3]" />
-                  <span>Cadastrar Novo Produto</span>
-                </button>
-              </div>
-
-              {/* Barra de Filtros e Busca */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-card-gradient border border-border flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
-                {/* Campo de Busca */}
-                <div className="relative flex-1">
-                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-                  <input
-                    type="text"
-                    value={productSearch}
-                    onChange={(e) => setProductSearch(e.target.value)}
-                    placeholder="Pesquise por nome, especificação ou descrição..."
-                    className="w-full h-11 pl-11 pr-4 rounded-xl border border-input bg-background/60 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-cyan focus:outline-none focus:ring-2 focus:ring-cyan/20 transition-all"
-                  />
-                  {productSearch && (
-                    <button
-                      onClick={() => setProductSearch('')}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground text-xs"
-                    >
-                      Limpar
-                    </button>
-                  )}
-                </div>
-
-                {/* Filtro por Categoria */}
-                <div className="flex items-center gap-2">
-                  <Filter className="size-4 text-muted-foreground hidden sm:block" />
-                  <select
-                    value={productCategoryFilter}
-                    onChange={(e) => setProductCategoryFilter(e.target.value)}
-                    className="h-11 rounded-xl border border-input bg-background/60 px-4 text-xs sm:text-sm text-foreground focus:border-cyan focus:outline-none focus:ring-2 focus:ring-cyan/20 cursor-pointer"
-                  >
-                    <option value="todos">Todas as Linhas (30)</option>
-                    {content.categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Contador de Resultados */}
-              <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
-                <span>
-                  Exibindo <strong>{filteredProducts.length}</strong> de{' '}
-                  <strong>{content.products.length}</strong> produtos
-                </span>
-                {productCategoryFilter !== 'todos' && (
+                <div className="adm-page-actions">
+                  <span className="adm-autosave-pill">
+                    <Check className="size-3.5" />
+                    Salvamento automático ativo
+                  </span>
                   <button
-                    onClick={() => setProductCategoryFilter('todos')}
-                    className="text-cyan hover:underline cursor-pointer"
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('produtos');
+                      openNewProductModal();
+                    }}
+                    className="adm-btn adm-btn-primary"
                   >
-                    Ver todas as categorias
+                    <Plus className="size-4" />
+                    <span>Novo produto</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* KPIs principais */}
+              <div className="adm-kpi-grid">
+                <div className="adm-kpi-card">
+                  <div className="adm-kpi-top">
+                    <span className="adm-kpi-label">Soluções no catálogo</span>
+                    <Package className="size-4" style={{ color: 'var(--adm-cyan)' }} />
+                  </div>
+                  <div className="adm-kpi-value">{content.products.length}</div>
+                  <span className="adm-kpi-meta">Inclui linha automotiva Tapkar</span>
+                </div>
+
+                <div className="adm-kpi-card">
+                  <div className="adm-kpi-top">
+                    <span className="adm-kpi-label">Linhas de produto</span>
+                    <Layers className="size-4" style={{ color: 'var(--adm-cyan)' }} />
+                  </div>
+                  <div className="adm-kpi-value">{content.categories.length}</div>
+                  <span className="adm-kpi-meta">Categorias ativas no menu</span>
+                </div>
+
+                <div className="adm-kpi-card">
+                  <div className="adm-kpi-top">
+                    <span className="adm-kpi-label">WhatsApp comercial</span>
+                    <WhatsAppIcon className="size-4" style={{ color: 'var(--adm-success)' }} />
+                  </div>
+                  <div className="adm-kpi-value" style={{ fontSize: 18 }}>
+                    {content.contact.phoneFormatted}
+                  </div>
+                  <span className="adm-kpi-meta">{content.contact.email}</span>
+                </div>
+
+                <div className="adm-kpi-card">
+                  <div className="adm-kpi-top">
+                    <span className="adm-kpi-label">Google Ads</span>
+                    <Activity className="size-4" style={{ color: 'var(--adm-success)' }} />
+                  </div>
+                  <div className="adm-kpi-value" style={{ fontSize: 18 }}>
+                    Ativo
+                  </div>
+                  <span className="adm-kpi-meta adm-mono">AW-18600283275</span>
+                </div>
+              </div>
+
+              {/* Atalhos Rápidos + Dados Institucionais */}
+              <div className="adm-grid-2">
+                <section className="adm-card">
+                  <div className="adm-card-header">
+                    <h2 className="adm-card-title">Ações rápidas</h2>
+                    <p className="adm-card-subtitle">
+                      Acesse diretamente o que você altera com mais frequência.
+                    </p>
+                  </div>
+
+                  <div className="adm-form-stack" style={{ gap: 10 }}>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('produtos')}
+                      className="adm-quick-action"
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <Package className="size-5" style={{ color: 'var(--adm-cyan)' }} />
+                        <span>
+                          <strong style={{ display: 'block', fontSize: 14 }}>
+                            Gerenciar produtos ({content.products.length})
+                          </strong>
+                          <span className="adm-hint">
+                            Editar fotos, medidas, garantias ou criar novos itens
+                          </span>
+                        </span>
+                      </span>
+                      <ArrowRight className="size-4" style={{ color: 'var(--adm-text-muted)' }} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('textos');
+                        setActiveContentTab('contact');
+                      }}
+                      className="adm-quick-action"
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <Building2 className="size-5" style={{ color: 'var(--adm-cyan)' }} />
+                        <span>
+                          <strong style={{ display: 'block', fontSize: 14 }}>
+                            WhatsApp, E-mail e CNPJ
+                          </strong>
+                          <span className="adm-hint">
+                            {content.contact.phoneFormatted} · CNPJ {content.contact.cnpj}
+                          </span>
+                        </span>
+                      </span>
+                      <ArrowRight className="size-4" style={{ color: 'var(--adm-text-muted)' }} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('textos');
+                        setActiveContentTab('about');
+                      }}
+                      className="adm-quick-action"
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <FileText className="size-5" style={{ color: 'var(--adm-cyan)' }} />
+                        <span>
+                          <strong style={{ display: 'block', fontSize: 14 }}>
+                            Quem Somos, Missão, Visão e Valores
+                          </strong>
+                          <span className="adm-hint">
+                            Textos institucionais e compromissos da empresa
+                          </span>
+                        </span>
+                      </span>
+                      <ArrowRight className="size-4" style={{ color: 'var(--adm-text-muted)' }} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('sistema')}
+                      className="adm-quick-action"
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <Activity className="size-5" style={{ color: 'var(--adm-success)' }} />
+                        <span>
+                          <strong style={{ display: 'block', fontSize: 14 }}>
+                            Google Ads & Backup JSON
+                          </strong>
+                          <span className="adm-hint">
+                            Testar conversão de lead ou exportar cópia de segurança
+                          </span>
+                        </span>
+                      </span>
+                      <ArrowRight className="size-4" style={{ color: 'var(--adm-text-muted)' }} />
+                    </button>
+                  </div>
+                </section>
+
+                <section className="adm-card">
+                  <div className="adm-card-header">
+                    <h2 className="adm-card-title">Resumo institucional ativo</h2>
+                    <p className="adm-card-subtitle">
+                      Dados oficiais sincronizados com o portfólio Nexvia.
+                    </p>
+                  </div>
+
+                  <div className="adm-form-stack" style={{ gap: 12 }}>
+                    <div className="adm-subcard">
+                      <span className="adm-spec-label">CNPJ Oficial</span>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8
+                        }}
+                      >
+                        <strong className="adm-mono" style={{ fontSize: 14 }}>
+                          {content.contact.cnpj || '70.397.458/0001-01'}
+                        </strong>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copyToClipboard(
+                              content.contact.cnpj || '70.397.458/0001-01',
+                              'cnpj',
+                              'CNPJ'
+                            )
+                          }
+                          className="adm-icon-btn"
+                          title="Copiar CNPJ"
+                        >
+                          {copiedKey === 'cnpj' ? (
+                            <Check className="size-4" style={{ color: 'var(--adm-success)' }} />
+                          ) : (
+                            <Copy className="size-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="adm-subcard">
+                      <span className="adm-spec-label">Site oficial</span>
+                      <strong style={{ fontSize: 14, color: 'var(--adm-cyan)' }}>
+                        {content.contact.website || 'www.nexviakapazi.com.br'}
+                      </strong>
+                    </div>
+
+                    <div className="adm-subcard">
+                      <span className="adm-spec-label">Cobertura de atendimento</span>
+                      <span style={{ fontSize: 13.5, color: 'var(--adm-text-secondary)' }}>
+                        Recife, Região Metropolitana e todo o estado de Pernambuco
+                      </span>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </>
+          )}
+
+          {/* =============================================================== */}
+          {/* 2. CATÁLOGO DE PRODUTOS                                         */}
+          {/* =============================================================== */}
+          {activeTab === 'produtos' && (
+            <>
+              <div className="adm-page-header">
+                <div>
+                  <p className="adm-page-eyebrow">Catálogo</p>
+                  <h1 className="adm-page-title">Produtos ({content.products.length})</h1>
+                  <p className="adm-page-desc">
+                    Busque por nome ou filtre por linha para editar fotos, medidas e descrições.
+                  </p>
+                </div>
+
+                <div className="adm-page-actions">
+                  <button
+                    type="button"
+                    onClick={openNewProductModal}
+                    className="adm-btn adm-btn-primary"
+                  >
+                    <Plus className="size-4" />
+                    <span>Novo produto</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Barra de Busca + Chips de Categoria (Mobile-First) */}
+              <div className="adm-card" style={{ padding: 16 }}>
+                <div className="adm-form-stack" style={{ gap: 14 }}>
+                  <div className="adm-input-wrap">
+                    <span className="adm-input-icon-left" aria-hidden="true">
+                      <Search className="size-4" />
+                    </span>
+                    <input
+                      type="search"
+                      value={productSearch}
+                      onChange={(e) => setProductSearch(e.target.value)}
+                      placeholder="Buscar produto por nome, medida ou descrição..."
+                      aria-label="Buscar produtos"
+                      className="adm-input adm-input-has-left adm-input-has-right"
+                    />
+                    {productSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setProductSearch('')}
+                        className="adm-input-action-right"
+                        aria-label="Limpar busca"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Chips horizontais roláveis */}
+                  <div className="adm-chips-scroll" role="group" aria-label="Filtrar por linha">
+                    <button
+                      type="button"
+                      aria-pressed={productCategoryFilter === 'todos'}
+                      onClick={() => setProductCategoryFilter('todos')}
+                      className="adm-chip"
+                    >
+                      <span>Todos</span>
+                      <span className="adm-chip-count">{content.products.length}</span>
+                    </button>
+
+                    {content.categories.map((cat) => {
+                      const count = content.products.filter((p) => p.category === cat.id).length;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          aria-pressed={productCategoryFilter === cat.id}
+                          onClick={() => setProductCategoryFilter(cat.id)}
+                          className="adm-chip"
+                        >
+                          <span>{cat.name}</span>
+                          <span className="adm-chip-count">{count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Status da listagem */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  flexWrap: 'wrap'
+                }}
+              >
+                <span className="adm-hint">
+                  Exibindo <strong style={{ color: 'var(--adm-text)' }}>{filteredProducts.length}</strong>{' '}
+                  de <strong style={{ color: 'var(--adm-text)' }}>{content.products.length}</strong>{' '}
+                  produtos
+                </span>
+
+                {(productSearch || productCategoryFilter !== 'todos') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProductSearch('');
+                      setProductCategoryFilter('todos');
+                    }}
+                    className="adm-btn adm-btn-ghost adm-btn-sm"
+                  >
+                    Limpar filtros
                   </button>
                 )}
               </div>
 
-              {/* Grid Proporcionado de Produtos */}
+              {/* Grid de Produtos */}
               {filteredProducts.length === 0 ? (
-                <div className="p-12 text-center rounded-3xl bg-card-gradient border border-border">
-                  <Package className="size-12 mx-auto text-muted-foreground/40 mb-3" />
-                  <p className="font-brand text-lg text-foreground">Nenhum produto encontrado</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Tente buscar por outro termo ou limpe os filtros selecionados.
+                <div className="adm-empty-state">
+                  <Package className="size-10" style={{ color: 'var(--adm-text-muted)' }} />
+                  <strong style={{ fontSize: 16 }}>Nenhum produto encontrado</strong>
+                  <p className="adm-hint">
+                    Nenhum item corresponde a "{productSearch}". Tente outro termo ou limpe os filtros.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProductSearch('');
+                      setProductCategoryFilter('todos');
+                    }}
+                    className="adm-btn adm-btn-secondary adm-btn-sm"
+                  >
+                    Ver todos os produtos
+                  </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="adm-grid-3">
                   {filteredProducts.map((p) => {
-                    const catName = content.categories.find((c) => c.id === p.category)?.name;
+                    const catName =
+                      content.categories.find((c) => c.id === p.category)?.name || p.category;
                     return (
-                      <div
-                        key={p.slug}
-                        className="group bg-card-gradient border border-border hover:border-cyan/50 rounded-3xl overflow-hidden flex flex-col justify-between transition-all duration-300 shadow-card hover:shadow-[0_15px_40px_-15px_rgba(0,240,255,0.15)]"
-                      >
-                        {/* Imagem com Proporção Confortável e Badges */}
-                        <div className="relative aspect-[16/10] overflow-hidden bg-background">
-                          <img
-                            src={p.image}
-                            alt={p.name}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                            loading="lazy"
-                          />
-
-                          {/* Overlay com gradiente para contraste */}
-                          <div className="absolute inset-0 bg-gradient-to-t from-navy/90 via-transparent to-transparent pointer-events-none" />
-
-                          {/* Badges Flutuantes */}
-                          <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
-                            <span className="text-[0.65rem] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-navy/85 backdrop-blur-md border border-cyan/40 text-cyan">
-                              {catName || p.category}
-                            </span>
-                            <span className="text-[0.65rem] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-navy/85 backdrop-blur-md border border-silver/30 text-silver">
-                              {p.origin}
-                            </span>
-                          </div>
-
-                          {/* Nome em Destaque sobreposto na base da imagem */}
-                          <div className="absolute bottom-3 left-4 right-4">
-                            <h3 className="font-brand text-lg text-foreground drop-shadow-md truncate">
-                              {p.name}
-                            </h3>
+                      <article key={p.slug} className="adm-product-card">
+                        <div className="adm-product-media">
+                          <img src={p.image} alt={p.name} loading="lazy" />
+                          <div className="adm-product-badges">
+                            <span className="adm-badge adm-badge-dark">{catName}</span>
+                            <span className="adm-badge adm-badge-muted">{p.origin}</span>
                           </div>
                         </div>
 
-                        {/* Corpo com Informações e Especificações */}
-                        <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                          <p className="text-xs text-muted-foreground/90 leading-relaxed line-clamp-2">
-                            {p.description}
-                          </p>
+                        <div className="adm-product-body">
+                          <h3 className="adm-product-name">{p.name}</h3>
+                          <p className="adm-product-desc">{p.description}</p>
 
-                          <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-background/50 border border-border text-[0.7rem] text-muted-foreground">
-                            <div>
-                              <span className="block text-[0.6rem] uppercase tracking-wider text-cyan font-bold">
-                                Medida / Espessura
-                              </span>
-                              <span className="font-medium text-foreground truncate block">
-                                {p.spec}
-                              </span>
+                          <div className="adm-product-specs">
+                            <div className="adm-spec-box">
+                              <span className="adm-spec-label">Especificação</span>
+                              <span className="adm-spec-val">{p.spec}</span>
                             </div>
-                            <div>
-                              <span className="block text-[0.6rem] uppercase tracking-wider text-cyan font-bold">
-                                Garantia
+                            <div className="adm-spec-box">
+                              <span className="adm-spec-label">
+                                {/personaliz/i.test(p.warranty) ? 'Acabamento' : 'Garantia'}
                               </span>
-                              <span className="font-medium text-foreground truncate block">
-                                {p.warranty}
-                              </span>
+                              <span className="adm-spec-val">{p.warranty}</span>
                             </div>
                           </div>
                         </div>
 
-                        {/* Rodapé com Botões de Ação Ergonômicos */}
-                        <div className="p-4 pt-3 border-t border-border flex items-center justify-between gap-3 bg-navy-soft/20">
+                        <div className="adm-product-footer">
                           <button
-                            onClick={() => {
-                              setEditingProduct({ ...p });
-                              setIsNewProduct(false);
-                            }}
-                            className="flex-1 h-9 rounded-xl bg-cyan/10 hover:bg-cyan/20 border border-cyan/30 text-cyan font-semibold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                            type="button"
+                            onClick={() => openEditProductModal(p)}
+                            className="adm-btn adm-btn-secondary adm-btn-sm"
+                            style={{ flex: 1 }}
                           >
                             <Pencil className="size-3.5" />
-                            <span>Editar Produto</span>
+                            <span>Editar</span>
                           </button>
-
                           <button
-                            onClick={() => handleDeleteProduct(p)}
-                            className="size-9 rounded-xl hover:bg-destructive/15 text-muted-foreground hover:text-destructive flex items-center justify-center transition-colors cursor-pointer"
+                            type="button"
+                            onClick={() => requestDeleteProduct(p)}
+                            className="adm-icon-btn adm-icon-btn-danger"
+                            aria-label={`Excluir ${p.name}`}
                             title={`Excluir ${p.name}`}
                           >
                             <Trash2 className="size-4" />
                           </button>
                         </div>
-                      </div>
+                      </article>
                     );
                   })}
                 </div>
               )}
-            </div>
+            </>
           )}
 
-          {/* ================================================================= */}
-          {/* ABA 2: LINHAS & CATEGORIAS                                        */}
-          {/* ================================================================= */}
+          {/* =============================================================== */}
+          {/* 3. LINHAS & CATEGORIAS                                          */}
+          {/* =============================================================== */}
           {activeTab === 'categorias' && (
-            <div className="space-y-6">
-              {/* Cabeçalho */}
-              <div className="pb-6 border-b border-border">
-                <span className="eyebrow text-xs tracking-wider text-cyan block mb-1">
-                  Estrutura de Categorias
-                </span>
-                <h2 className="font-brand text-2xl sm:text-3xl text-gradient-brand">
-                  Linhas Oficiais de Produtos (5)
-                </h2>
-                <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                  Personalize os títulos, descrições resumidas e capas de cada uma das 5 categorias do site.
-                </p>
+            <>
+              <div className="adm-page-header">
+                <div>
+                  <p className="adm-page-eyebrow">Estrutura do Catálogo</p>
+                  <h1 className="adm-page-title">
+                    Linhas de Produto ({content.categories.length})
+                  </h1>
+                  <p className="adm-page-desc">
+                    Edite o nome, o resumo e a imagem de capa de cada linha exibida na página inicial.
+                  </p>
+                </div>
               </div>
 
-              {/* Cards Espaçosos das Categorias */}
-              <div className="space-y-6">
+              <div className="adm-form-stack">
                 {content.categories.map((cat, idx) => {
                   const countInCat = content.products.filter((p) => p.category === cat.id).length;
+                  const coverSrc = resolveCategoryCover(cat.cover);
                   return (
-                    <div
-                      key={cat.id}
-                      className="bg-card-gradient border border-border rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row gap-6 items-start lg:items-center justify-between"
-                    >
-                      {/* Capa da Categoria com Visualização Elegante */}
-                      <div className="w-full lg:w-48 h-32 rounded-2xl overflow-hidden bg-background shrink-0 border border-border relative group">
-                        <img
-                          src={cat.cover}
-                          alt={cat.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
-                        <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-navy/80 text-[0.65rem] text-cyan font-bold uppercase">
-                          Linha #{idx + 1}
+                    <section key={cat.id} className="adm-category-card">
+                      <div className="adm-category-thumb">
+                        <img src={coverSrc} alt={cat.name} loading="lazy" />
+                        <span
+                          className="adm-badge adm-badge-dark"
+                          style={{ position: 'absolute', left: 8, bottom: 8 }}
+                        >
+                          Linha {idx + 1} · {countInCat} {countInCat === 1 ? 'item' : 'itens'}
                         </span>
                       </div>
 
-                      {/* Campos de Edição com Espaçamento e Proporção */}
-                      <div className="flex-1 w-full space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div>
-                            <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-1.5">
-                              Nome da Categoria
-                            </label>
+                      <div className="adm-form-stack" style={{ flex: 1, gap: 14 }}>
+                        <div className="adm-grid-2" style={{ gap: 14 }}>
+                          <div className="adm-field">
+                            <label className="adm-label">Nome da linha</label>
                             <input
                               type="text"
                               value={cat.name}
                               onChange={(e) => updateCategory(cat.id, { name: e.target.value })}
-                              className="w-full h-11 rounded-xl border border-input bg-background/60 px-4 text-sm text-foreground focus:border-cyan focus:outline-none focus:ring-2 focus:ring-cyan/20"
+                              className="adm-input"
                             />
                           </div>
 
-                          <div>
-                            <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-1.5">
-                              Caminho da Imagem de Capa
-                            </label>
-                            <input
-                              type="text"
+                          <div className="adm-field">
+                            <label className="adm-label">Produto / imagem de capa</label>
+                            <select
                               value={cat.cover}
                               onChange={(e) => updateCategory(cat.id, { cover: e.target.value })}
-                              className="w-full h-11 rounded-xl border border-input bg-background/60 px-4 text-xs font-mono text-foreground focus:border-cyan focus:outline-none focus:ring-2 focus:ring-cyan/20"
-                            />
+                              className="adm-select"
+                            >
+                              {content.products.map((p) => (
+                                <option key={p.slug} value={p.slug}>
+                                  {p.name}
+                                </option>
+                              ))}
+                            </select>
                           </div>
                         </div>
 
-                        <div>
-                          <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-1.5">
-                            Resumo / Subtítulo Institucional
-                          </label>
+                        <div className="adm-field">
+                          <label className="adm-label">Descrição curta</label>
                           <input
                             type="text"
                             value={cat.summary}
                             onChange={(e) => updateCategory(cat.id, { summary: e.target.value })}
-                            className="w-full h-11 rounded-xl border border-input bg-background/60 px-4 text-sm text-foreground focus:border-cyan focus:outline-none focus:ring-2 focus:ring-cyan/20"
+                            className="adm-input"
                           />
                         </div>
-                      </div>
 
-                      {/* Contador e Ação */}
-                      <div className="w-full lg:w-auto shrink-0 flex items-center justify-between lg:flex-col lg:items-end gap-3 pt-4 lg:pt-0 border-t lg:border-t-0 border-border">
-                        <span className="text-xs text-muted-foreground">
-                          <strong>{countInCat}</strong> produtos vinculados
-                        </span>
-
-                        <button
-                          onClick={() => showToast(`Categoria "${cat.name}" salva com sucesso!`)}
-                          className="h-10 px-5 rounded-xl bg-brand-gradient text-navy font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer shadow-glow"
-                        >
-                          Salvar Categoria
-                        </button>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                          <button
+                            type="button"
+                            onClick={() => notify(`Linha "${cat.name}" salva.`)}
+                            className="adm-btn adm-btn-secondary adm-btn-sm"
+                          >
+                            <Check className="size-4" />
+                            <span>Confirmar alteração</span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
+                    </section>
                   );
                 })}
               </div>
-            </div>
+            </>
           )}
 
-          {/* ================================================================= */}
-          {/* ABA 3: TEXTOS DAS SEÇÕES (ORGANIZADO EM SUB-ABAS PRÁTICAS)         */}
-          {/* ================================================================= */}
+          {/* =============================================================== */}
+          {/* 4. TEXTOS & CONTATO (SUB-ABAS EM CHIPS ROLÁVEIS)                */}
+          {/* =============================================================== */}
           {activeTab === 'textos' && (
-            <div className="space-y-6">
-              {/* Cabeçalho */}
-              <div className="pb-6 border-b border-border">
-                <span className="eyebrow text-xs tracking-wider text-cyan block mb-1">
-                  Gerenciador de Conteúdo
-                </span>
-                <h2 className="font-brand text-2xl sm:text-3xl text-gradient-brand">
-                  Textos Institucionais & Contato
-                </h2>
-                <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                  Altere qualquer frase, número de WhatsApp, slogan ou prazo do site com facilidade.
-                </p>
+            <>
+              <div className="adm-page-header">
+                <div>
+                  <p className="adm-page-eyebrow">Conteúdo do Site</p>
+                  <h1 className="adm-page-title">Textos & Contato</h1>
+                  <p className="adm-page-desc">
+                    Escolha a seção abaixo para atualizar textos, valores, prazos ou dados de contato.
+                  </p>
+                </div>
               </div>
 
-              {/* Sub-Navegação Ergonômica por Pílulas */}
-              <div className="flex border-b border-border gap-2 pb-3 overflow-x-auto">
-                {[
-                  { id: 'hero', label: '1. Hero & Slogan' },
-                  { id: 'about', label: '2. Quem Somos' },
-                  { id: 'deadlines', label: '3. Prazos de Entrega' },
-                  { id: 'cnpj', label: '4. Aviso CNPJ' },
-                  { id: 'contact', label: '5. Contato & WhatsApp' }
-                ].map((sub) => (
+              {/* Sub-navegação em chips */}
+              <div className="adm-chips-scroll" role="tablist" aria-label="Seções de conteúdo">
+                {CONTENT_SECTIONS.map((sec) => (
                   <button
-                    key={sub.id}
-                    onClick={() => setActiveTextSubTab(sub.id)}
-                    className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer ${
-                      activeTextSubTab === sub.id
-                        ? 'bg-cyan text-navy shadow-glow'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-foreground/5'
-                    }`}
+                    key={sec.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeContentTab === sec.id}
+                    onClick={() => setActiveContentTab(sec.id)}
+                    className="adm-chip"
                   >
-                    {sub.label}
+                    {sec.label}
                   </button>
                 ))}
               </div>
 
-              {/* SUB-ABA: HERO */}
-              {activeTextSubTab === 'hero' && (
-                <div className="bg-card-gradient border border-border rounded-3xl p-6 sm:p-10 space-y-6">
-                  <h3 className="font-brand text-xl text-gradient-brand">Seção Principal (Hero)</h3>
-                  <p className="text-xs text-muted-foreground">
-                    Esta é a primeira área que o visitante visualiza no topo do site.
-                  </p>
+              {/* SUB: HERO */}
+              {activeContentTab === 'hero' && (
+                <section className="adm-card">
+                  <div className="adm-card-header">
+                    <h2 className="adm-card-title">Seção Inicial (Topo do Site)</h2>
+                    <p className="adm-card-subtitle">
+                      Primeira mensagem vista pelos visitantes ao abrir o site.
+                    </p>
+                  </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                    <div>
-                      <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
-                        Eyebrow (Texto Superior)
-                      </label>
-                      <input
-                        type="text"
-                        value={content.hero.eyebrow}
-                        onChange={(e) => updateSection('hero', { eyebrow: e.target.value })}
-                        className="w-full h-11 rounded-xl border border-input bg-background/60 px-4 text-sm text-foreground focus:border-cyan focus:outline-none"
+                  <div className="adm-form-stack">
+                    <div className="adm-grid-2">
+                      <div className="adm-field">
+                        <label className="adm-label">Texto de destaque acima do título</label>
+                        <input
+                          type="text"
+                          value={content.hero.eyebrow}
+                          onChange={(e) => updateSection('hero', { eyebrow: e.target.value })}
+                          className="adm-input"
+                        />
+                      </div>
+
+                      <div className="adm-field">
+                        <label className="adm-label">Slogan da marca</label>
+                        <input
+                          type="text"
+                          value={content.hero.slogan}
+                          onChange={(e) => updateSection('hero', { slogan: e.target.value })}
+                          className="adm-input"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="adm-field">
+                      <label className="adm-label">Subtítulo principal</label>
+                      <textarea
+                        rows={3}
+                        value={content.hero.subtitle}
+                        onChange={(e) => updateSection('hero', { subtitle: e.target.value })}
+                        className="adm-textarea"
                       />
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
-                        Slogan em Destaque
-                      </label>
-                      <input
-                        type="text"
-                        value={content.hero.slogan}
-                        onChange={(e) => updateSection('hero', { slogan: e.target.value })}
-                        className="w-full h-11 rounded-xl border border-input bg-background/60 px-4 text-sm text-foreground focus:border-cyan focus:outline-none"
-                      />
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        onClick={() => notify('Textos do topo salvos com sucesso.')}
+                        className="adm-btn adm-btn-primary"
+                      >
+                        <Check className="size-4" />
+                        <span>Salvar topo</span>
+                      </button>
                     </div>
                   </div>
+                </section>
+              )}
 
-                  <div>
-                    <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
-                      Subtítulo / Descrição da Solução
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={content.hero.subtitle}
-                      onChange={(e) => updateSection('hero', { subtitle: e.target.value })}
-                      className="w-full rounded-xl border border-input bg-background/60 p-4 text-sm text-foreground focus:border-cyan focus:outline-none resize-none leading-relaxed"
-                    />
-                  </div>
+              {/* SUB: CONTATO & CNPJ */}
+              {activeContentTab === 'contact' && (
+                <div className="adm-form-stack">
+                  <section className="adm-card">
+                    <div className="adm-card-header">
+                      <h2 className="adm-card-title">Canais de Atendimento</h2>
+                      <p className="adm-card-subtitle">
+                        Usados nos botões de WhatsApp, formulário de orçamento e rodapé.
+                      </p>
+                    </div>
 
-                  <div className="flex justify-end pt-4 border-t border-border">
-                    <button
-                      onClick={() => showToast('Textos do Hero salvos com sucesso!')}
-                      className="h-11 px-6 rounded-xl bg-brand-gradient text-navy font-bold text-xs uppercase tracking-wider hover:brightness-110 cursor-pointer shadow-glow"
-                    >
-                      Salvar Seção Hero
-                    </button>
-                  </div>
+                    <div className="adm-form-stack">
+                      <div className="adm-grid-2">
+                        <div className="adm-field">
+                          <label className="adm-label">WhatsApp para link (somente números)</label>
+                          <input
+                            type="text"
+                            value={content.contact.phoneRaw}
+                            onChange={(e) => updateSection('contact', { phoneRaw: e.target.value })}
+                            placeholder="5581992232804"
+                            className="adm-input adm-mono"
+                          />
+                          <p className="adm-hint">Formato: 55 + DDD + número (sem espaços).</p>
+                        </div>
+
+                        <div className="adm-field">
+                          <label className="adm-label">WhatsApp formatado (exibição)</label>
+                          <input
+                            type="text"
+                            value={content.contact.phoneFormatted}
+                            onChange={(e) =>
+                              updateSection('contact', { phoneFormatted: e.target.value })
+                            }
+                            placeholder="(81) 99223-2804"
+                            className="adm-input"
+                          />
+                          <p className="adm-hint">Como o telefone aparece escrito na tela.</p>
+                        </div>
+                      </div>
+
+                      <div className="adm-grid-3">
+                        <div className="adm-field">
+                          <label className="adm-label">E-mail comercial</label>
+                          <input
+                            type="email"
+                            value={content.contact.email}
+                            onChange={(e) => updateSection('contact', { email: e.target.value })}
+                            placeholder="nexviakapazirec@gmail.com"
+                            className="adm-input"
+                          />
+                        </div>
+
+                        <div className="adm-field">
+                          <label className="adm-label">CNPJ</label>
+                          <input
+                            type="text"
+                            value={content.contact.cnpj || ''}
+                            onChange={(e) => updateSection('contact', { cnpj: e.target.value })}
+                            placeholder="70.397.458/0001-01"
+                            className="adm-input adm-mono"
+                          />
+                        </div>
+
+                        <div className="adm-field">
+                          <label className="adm-label">Site / domínio</label>
+                          <input
+                            type="text"
+                            value={content.contact.website || ''}
+                            onChange={(e) => updateSection('contact', { website: e.target.value })}
+                            placeholder="www.nexviakapazi.com.br"
+                            className="adm-input"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="adm-field">
+                        <label className="adm-label">Mensagem padrão do WhatsApp</label>
+                        <input
+                          type="text"
+                          value={content.contact.defaultMessage}
+                          onChange={(e) =>
+                            updateSection('contact', { defaultMessage: e.target.value })
+                          }
+                          className="adm-input"
+                        />
+                      </div>
+
+                      <div className="adm-alert adm-alert-info">
+                        <WhatsAppIcon className="size-5 shrink-0" style={{ color: 'var(--adm-success)' }} />
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <strong style={{ display: 'block', marginBottom: 2 }}>
+                            Link ativo de conversão:
+                          </strong>
+                          <span
+                            className="adm-mono"
+                            style={{ fontSize: 12, wordBreak: 'break-all', color: 'var(--adm-cyan)' }}
+                          >
+                            https://wa.me/{content.contact.phoneRaw}
+                          </span>
+                        </div>
+                        <a
+                          href={`https://wa.me/${content.contact.phoneRaw}?text=${encodeURIComponent(
+                            content.contact.defaultMessage
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="adm-btn adm-btn-secondary adm-btn-sm"
+                        >
+                          Testar
+                        </a>
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                        <button
+                          type="button"
+                          onClick={() => notify('Dados de contato atualizados.')}
+                          className="adm-btn adm-btn-primary"
+                        >
+                          <Check className="size-4" />
+                          <span>Salvar contato</span>
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="adm-card">
+                    <div className="adm-card-header">
+                      <h2 className="adm-card-title">Faixa de Aviso CNPJ</h2>
+                      <p className="adm-card-subtitle">
+                        Destaque exibido antes do formulário de orçamento.
+                      </p>
+                    </div>
+
+                    <div className="adm-form-stack">
+                      <div className="adm-field">
+                        <label className="adm-label">Título do aviso</label>
+                        <input
+                          type="text"
+                          value={content.cnpj.title}
+                          onChange={(e) => updateSection('cnpj', { title: e.target.value })}
+                          className="adm-input"
+                        />
+                      </div>
+
+                      <div className="adm-field">
+                        <label className="adm-label">Descrição do aviso</label>
+                        <textarea
+                          rows={2}
+                          value={content.cnpj.text}
+                          onChange={(e) => updateSection('cnpj', { text: e.target.value })}
+                          className="adm-textarea"
+                        />
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                        <button
+                          type="button"
+                          onClick={() => notify('Aviso CNPJ salvo.')}
+                          className="adm-btn adm-btn-secondary"
+                        >
+                          <Check className="size-4" />
+                          <span>Salvar aviso</span>
+                        </button>
+                      </div>
+                    </div>
+                  </section>
                 </div>
               )}
 
-              {/* SUB-ABA: QUEM SOMOS */}
-              {activeTextSubTab === 'about' && (
-                <div className="bg-card-gradient border border-border rounded-3xl p-6 sm:p-10 space-y-6">
-                  <h3 className="font-brand text-xl text-gradient-brand">
-                    Apresentação Institucional (Quem Somos)
-                  </h3>
+              {/* SUB: QUEM SOMOS, MISSÃO, VISÃO, PROPÓSITO E VALORES */}
+              {activeContentTab === 'about' && (
+                <div className="adm-form-stack">
+                  <section className="adm-card">
+                    <div className="adm-card-header">
+                      <h2 className="adm-card-title">Apresentação Institucional</h2>
+                      <p className="adm-card-subtitle">
+                        Texto Quem Somos e os 3 pilares: Missão, Visão e Propósito.
+                      </p>
+                    </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
-                      Texto Principal de Apresentação
-                    </label>
-                    <textarea
-                      rows={4}
-                      value={content.about.text}
-                      onChange={(e) => updateSection('about', { text: e.target.value })}
-                      className="w-full rounded-xl border border-input bg-background/60 p-4 text-sm text-foreground focus:border-cyan focus:outline-none resize-none leading-relaxed"
-                    />
+                    <div className="adm-form-stack">
+                      <div className="adm-field">
+                        <label className="adm-label">Texto Quem Somos</label>
+                        <textarea
+                          rows={3}
+                          value={content.about.text}
+                          onChange={(e) => updateSection('about', { text: e.target.value })}
+                          className="adm-textarea"
+                        />
+                      </div>
+
+                      <div className="adm-grid-3">
+                        {content.about.cards.map((card, i) => (
+                          <div key={i} className="adm-subcard">
+                            <span className="adm-spec-label">Pilar {i + 1}</span>
+                            <div className="adm-field">
+                              <label className="adm-label">Título</label>
+                              <input
+                                type="text"
+                                value={card.title}
+                                onChange={(e) => {
+                                  const next = content.about.cards.map((c, idx) =>
+                                    idx === i ? { ...c, title: e.target.value } : c
+                                  );
+                                  updateSection('about', { cards: next });
+                                }}
+                                className="adm-input"
+                              />
+                            </div>
+                            <div className="adm-field">
+                              <label className="adm-label">Texto</label>
+                              <textarea
+                                rows={3}
+                                value={card.text}
+                                onChange={(e) => {
+                                  const next = content.about.cards.map((c, idx) =>
+                                    idx === i ? { ...c, text: e.target.value } : c
+                                  );
+                                  updateSection('about', { cards: next });
+                                }}
+                                className="adm-textarea"
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="adm-card">
+                    <div className="adm-card-header">
+                      <h2 className="adm-card-title">Nossos Valores & Compromisso</h2>
+                      <p className="adm-card-subtitle">
+                        Princípios e relacionamentos exibidos na seção institucional.
+                      </p>
+                    </div>
+
+                    <div className="adm-form-stack">
+                      <div className="adm-field">
+                        <label className="adm-label">Lista de valores</label>
+                        <div className="adm-form-stack" style={{ gap: 10 }}>
+                          {(content.about.values || []).map((val, idx) => (
+                            <div key={idx} className="adm-value-row">
+                              <input
+                                type="text"
+                                value={val}
+                                onChange={(e) => {
+                                  const next = [...(content.about.values || [])];
+                                  next[idx] = e.target.value;
+                                  updateSection('about', { values: next });
+                                }}
+                                className="adm-input"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next = (content.about.values || []).filter((_, i) => i !== idx);
+                                  updateSection('about', { values: next });
+                                }}
+                                className="adm-icon-btn adm-icon-btn-danger"
+                                aria-label="Remover valor"
+                              >
+                                <Trash2 className="size-4" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div style={{ marginTop: 8 }}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateSection('about', {
+                                values: [...(content.about.values || []), 'Novo valor']
+                              })
+                            }
+                            className="adm-btn adm-btn-ghost adm-btn-sm"
+                          >
+                            <Plus className="size-3.5" />
+                            <span>Adicionar valor</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="adm-divider" />
+
+                      <div className="adm-grid-2">
+                        <div className="adm-field">
+                          <label className="adm-label">Nosso Compromisso</label>
+                          <textarea
+                            rows={2}
+                            value={content.about.commitmentText || ''}
+                            onChange={(e) =>
+                              updateSection('about', { commitmentText: e.target.value })
+                            }
+                            className="adm-textarea"
+                          />
+                        </div>
+
+                        <div className="adm-field">
+                          <label className="adm-label">Frase de destaque</label>
+                          <input
+                            type="text"
+                            value={content.about.commitmentTagline || ''}
+                            onChange={(e) =>
+                              updateSection('about', { commitmentTagline: e.target.value })
+                            }
+                            className="adm-input"
+                          />
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                        <button
+                          type="button"
+                          onClick={() => notify('Textos institucionais salvos.')}
+                          className="adm-btn adm-btn-primary"
+                        >
+                          <Check className="size-4" />
+                          <span>Salvar institucional</span>
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+              )}
+
+              {/* SUB: DIFERENCIAIS */}
+              {activeContentTab === 'differentials' && (
+                <section className="adm-card">
+                  <div className="adm-card-header">
+                    <h2 className="adm-card-title">Nossos Diferenciais</h2>
+                    <p className="adm-card-subtitle">
+                      Os 4 diferenciais competitivos exibidos abaixo do catálogo.
+                    </p>
                   </div>
 
-                  <div className="space-y-3 pt-2">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-cyan block">
-                      3 Pilares Institucionais
-                    </span>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                      {content.about.cards.map((card, i) => (
-                        <div
-                          key={i}
-                          className="p-5 bg-background/50 rounded-2xl border border-border space-y-3"
-                        >
-                          <span className="text-xs font-bold text-cyan">Card {i + 1}</span>
-                          <div>
-                            <label className="block text-[0.65rem] uppercase font-semibold text-muted-foreground mb-1">
-                              Título do Pilar
-                            </label>
+                  <div className="adm-form-stack">
+                    <div className="adm-grid-2">
+                      {content.differentials.cards.map((card, i) => (
+                        <div key={i} className="adm-subcard">
+                          <span className="adm-spec-label">Diferencial {i + 1}</span>
+                          <div className="adm-field">
+                            <label className="adm-label">Título</label>
                             <input
                               type="text"
                               value={card.title}
                               onChange={(e) => {
-                                const newCards = [...content.about.cards];
-                                newCards[i].title = e.target.value;
-                                updateSection('about', { cards: newCards });
+                                const next = content.differentials.cards.map((c, idx) =>
+                                  idx === i ? { ...c, title: e.target.value } : c
+                                );
+                                updateSection('differentials', { cards: next });
                               }}
-                              className="w-full h-10 rounded-lg border border-input bg-background/80 px-3 text-xs text-foreground font-semibold"
+                              className="adm-input"
                             />
                           </div>
-
-                          <div>
-                            <label className="block text-[0.65rem] uppercase font-semibold text-muted-foreground mb-1">
-                              Descrição
-                            </label>
+                          <div className="adm-field">
+                            <label className="adm-label">Descrição</label>
                             <textarea
-                              rows={3}
+                              rows={2}
                               value={card.text}
                               onChange={(e) => {
-                                const newCards = [...content.about.cards];
-                                newCards[i].text = e.target.value;
-                                updateSection('about', { cards: newCards });
+                                const next = content.differentials.cards.map((c, idx) =>
+                                  idx === i ? { ...c, text: e.target.value } : c
+                                );
+                                updateSection('differentials', { cards: next });
                               }}
-                              className="w-full rounded-lg border border-input bg-background/80 p-2.5 text-xs text-foreground resize-none leading-relaxed"
+                              className="adm-textarea"
                             />
                           </div>
                         </div>
                       ))}
                     </div>
-                  </div>
 
-                  <div className="flex justify-end pt-4 border-t border-border">
-                    <button
-                      onClick={() => showToast('Seção Quem Somos salva com sucesso!')}
-                      className="h-11 px-6 rounded-xl bg-brand-gradient text-navy font-bold text-xs uppercase tracking-wider hover:brightness-110 cursor-pointer shadow-glow"
-                    >
-                      Salvar Quem Somos
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* SUB-ABA: PRAZOS */}
-              {activeTextSubTab === 'deadlines' && (
-                <div className="bg-card-gradient border border-border rounded-3xl p-6 sm:p-10 space-y-6">
-                  <h3 className="font-brand text-xl text-gradient-brand">Prazos de Produção & Entrega</h3>
-                  <p className="text-xs text-muted-foreground">
-                    Exibido na régua de prazos para orientar empresas e condomínios.
-                  </p>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {content.deadlines.steps.map((st, i) => (
-                      <div
-                        key={i}
-                        className="p-5 bg-background/50 rounded-2xl border border-border space-y-4"
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        onClick={() => notify('Diferenciais salvos.')}
+                        className="adm-btn adm-btn-primary"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-cyan">Etapa {i + 1}</span>
-                          <span className="text-[0.7rem] uppercase text-silver font-semibold">
-                            {st.title}
-                          </span>
-                        </div>
-
-                        <div>
-                          <label className="block text-[0.65rem] uppercase font-semibold text-muted-foreground mb-1">
-                            Título da Etapa
-                          </label>
-                          <input
-                            type="text"
-                            value={st.title}
-                            onChange={(e) => {
-                              const newSteps = [...content.deadlines.steps];
-                              newSteps[i].title = e.target.value;
-                              updateSection('deadlines', { steps: newSteps });
-                            }}
-                            className="w-full h-10 rounded-lg border border-input bg-background/80 px-3 text-xs text-foreground"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-[0.65rem] uppercase font-semibold text-cyan mb-1">
-                            Prazo em Destaque
-                          </label>
-                          <input
-                            type="text"
-                            value={st.value}
-                            onChange={(e) => {
-                              const newSteps = [...content.deadlines.steps];
-                              newSteps[i].value = e.target.value;
-                              updateSection('deadlines', { steps: newSteps });
-                            }}
-                            className="w-full h-10 rounded-lg border border-input bg-background/80 px-3 text-sm font-bold text-foreground"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-[0.65rem] uppercase font-semibold text-muted-foreground mb-1">
-                            Condição / Detalhes
-                          </label>
-                          <textarea
-                            rows={2}
-                            value={st.text}
-                            onChange={(e) => {
-                              const newSteps = [...content.deadlines.steps];
-                              newSteps[i].text = e.target.value;
-                              updateSection('deadlines', { steps: newSteps });
-                            }}
-                            className="w-full rounded-lg border border-input bg-background/80 p-2.5 text-xs text-foreground resize-none"
-                          />
-                        </div>
-                      </div>
-                    ))}
+                        <Check className="size-4" />
+                        <span>Salvar diferenciais</span>
+                      </button>
+                    </div>
                   </div>
-
-                  <div className="flex justify-end pt-4 border-t border-border">
-                    <button
-                      onClick={() => showToast('Prazos de entrega salvos!')}
-                      className="h-11 px-6 rounded-xl bg-brand-gradient text-navy font-bold text-xs uppercase tracking-wider hover:brightness-110 cursor-pointer shadow-glow"
-                    >
-                      Salvar Prazos
-                    </button>
-                  </div>
-                </div>
+                </section>
               )}
 
-              {/* SUB-ABA: CNPJ */}
-              {activeTextSubTab === 'cnpj' && (
-                <div className="bg-card-gradient border border-border rounded-3xl p-6 sm:p-10 space-y-6">
-                  <h3 className="font-brand text-xl text-gradient-brand">
-                    Aviso de Atendimento Exclusivo CNPJ
-                  </h3>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
-                      Título do Card
-                    </label>
-                    <input
-                      type="text"
-                      value={content.cnpj.title}
-                      onChange={(e) => updateSection('cnpj', { title: e.target.value })}
-                      className="w-full h-11 rounded-xl border border-input bg-background/60 px-4 text-sm text-foreground focus:border-cyan focus:outline-none"
-                    />
+              {/* SUB: PRAZOS */}
+              {activeContentTab === 'deadlines' && (
+                <section className="adm-card">
+                  <div className="adm-card-header">
+                    <h2 className="adm-card-title">Prazos de Produção & Entrega</h2>
+                    <p className="adm-card-subtitle">
+                      Etapas exibidas na seção "Do pedido à sua porta".
+                    </p>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
-                      Texto Explicativo
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={content.cnpj.text}
-                      onChange={(e) => updateSection('cnpj', { text: e.target.value })}
-                      className="w-full rounded-xl border border-input bg-background/60 p-4 text-sm text-foreground focus:border-cyan focus:outline-none resize-none leading-relaxed"
-                    />
-                  </div>
+                  <div className="adm-form-stack">
+                    <div className="adm-grid-3">
+                      {content.deadlines.steps.map((st, i) => (
+                        <div key={i} className="adm-subcard">
+                          <span className="adm-spec-label">Etapa {i + 1}</span>
+                          <div className="adm-field">
+                            <label className="adm-label">Título</label>
+                            <input
+                              type="text"
+                              value={st.title}
+                              onChange={(e) => {
+                                const next = content.deadlines.steps.map((s, idx) =>
+                                  idx === i ? { ...s, title: e.target.value } : s
+                                );
+                                updateSection('deadlines', { steps: next });
+                              }}
+                              className="adm-input"
+                            />
+                          </div>
+                          <div className="adm-field">
+                            <label className="adm-label">Prazo (número)</label>
+                            <input
+                              type="text"
+                              value={st.value}
+                              onChange={(e) => {
+                                const next = content.deadlines.steps.map((s, idx) =>
+                                  idx === i ? { ...s, value: e.target.value } : s
+                                );
+                                updateSection('deadlines', { steps: next });
+                              }}
+                              className="adm-input"
+                            />
+                          </div>
+                          <div className="adm-field">
+                            <label className="adm-label">Detalhes</label>
+                            <textarea
+                              rows={2}
+                              value={st.text}
+                              onChange={(e) => {
+                                const next = content.deadlines.steps.map((s, idx) =>
+                                  idx === i ? { ...s, text: e.target.value } : s
+                                );
+                                updateSection('deadlines', { steps: next });
+                              }}
+                              className="adm-textarea"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
 
-                  <div className="flex justify-end pt-4 border-t border-border">
-                    <button
-                      onClick={() => showToast('Aviso de faturamento CNPJ salvo!')}
-                      className="h-11 px-6 rounded-xl bg-brand-gradient text-navy font-bold text-xs uppercase tracking-wider hover:brightness-110 cursor-pointer shadow-glow"
-                    >
-                      Salvar Aviso CNPJ
-                    </button>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        onClick={() => notify('Prazos salvos com sucesso.')}
+                        className="adm-btn adm-btn-primary"
+                      >
+                        <Check className="size-4" />
+                        <span>Salvar prazos</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
+                </section>
               )}
-
-              {/* SUB-ABA: CONTATO & WHATSAPP */}
-              {activeTextSubTab === 'contact' && (
-                <div className="bg-card-gradient border border-border rounded-3xl p-6 sm:p-10 space-y-6">
-                  <h3 className="font-brand text-xl text-gradient-brand">
-                    Canais de Contato & Integração WhatsApp
-                  </h3>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                    <div>
-                      <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
-                        WhatsApp (Apenas Números)
-                      </label>
-                      <input
-                        type="text"
-                        value={content.contact.phoneRaw}
-                        onChange={(e) => updateSection('contact', { phoneRaw: e.target.value })}
-                        placeholder="Ex: 5581991238004"
-                        className="w-full h-11 rounded-xl border border-input bg-background/60 px-4 text-sm font-mono text-foreground focus:border-cyan focus:outline-none"
-                      />
-                      <span className="text-[0.7rem] text-muted-foreground mt-1 block">
-                        DDI + DDD + Número sem espaços.
-                      </span>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
-                        Telefone Formatado (Visual)
-                      </label>
-                      <input
-                        type="text"
-                        value={content.contact.phoneFormatted}
-                        onChange={(e) =>
-                          updateSection('contact', { phoneFormatted: e.target.value })
-                        }
-                        placeholder="Ex: (81) 99123-8004"
-                        className="w-full h-11 rounded-xl border border-input bg-background/60 px-4 text-sm text-foreground focus:border-cyan focus:outline-none"
-                      />
-                      <span className="text-[0.7rem] text-muted-foreground mt-1 block">
-                        Como aparece no cabeçalho e rodapé.
-                      </span>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
-                        E-mail Oficial
-                      </label>
-                      <input
-                        type="email"
-                        value={content.contact.email}
-                        onChange={(e) => updateSection('contact', { email: e.target.value })}
-                        placeholder="Ex: nexviakapazirec@gmail.com"
-                        className="w-full h-11 rounded-xl border border-input bg-background/60 px-4 text-sm text-foreground focus:border-cyan focus:outline-none"
-                      />
-                      <span className="text-[0.7rem] text-muted-foreground mt-1 block">
-                        Destinatário do formulário de cotação.
-                      </span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
-                      Mensagem Padrão ao Iniciar Conversa no WhatsApp
-                    </label>
-                    <input
-                      type="text"
-                      value={content.contact.defaultMessage}
-                      onChange={(e) =>
-                        updateSection('contact', { defaultMessage: e.target.value })
-                      }
-                      className="w-full h-11 rounded-xl border border-input bg-background/60 px-4 text-sm text-foreground focus:border-cyan focus:outline-none"
-                    />
-                  </div>
-
-                  {/* Preview do Link de Conversão */}
-                  <div className="p-4 rounded-2xl bg-background/60 border border-border flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                      <WhatsAppIcon className="size-6 text-emerald-400 shrink-0" />
-                      <div>
-                        <span className="text-xs font-semibold text-foreground block">
-                          Link Gerado para WhatsApp:
-                        </span>
-                        <code className="text-[0.7rem] text-cyan block truncate max-w-xl">
-                          https://wa.me/{content.contact.phoneRaw}?text={encodeURIComponent(content.contact.defaultMessage)}
-                        </code>
-                      </div>
-                    </div>
-
-                    <a
-                      href={`https://wa.me/${content.contact.phoneRaw}?text=${encodeURIComponent(content.contact.defaultMessage)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-4 py-2 rounded-xl border border-cyan/40 hover:bg-cyan/10 text-cyan text-xs font-semibold shrink-0 cursor-pointer"
-                    >
-                      Testar Link
-                    </a>
-                  </div>
-
-                  <div className="flex justify-end pt-4 border-t border-border">
-                    <button
-                      onClick={() => showToast('Dados de contato e WhatsApp salvos com sucesso!')}
-                      className="h-11 px-6 rounded-xl bg-brand-gradient text-navy font-bold text-xs uppercase tracking-wider hover:brightness-110 cursor-pointer shadow-glow"
-                    >
-                      Salvar Dados de Contato
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
+            </>
           )}
 
-          {/* ================================================================= */}
-          {/* ABA 4: GOOGLE ADS & LEADS                                         */}
-          {/* ================================================================= */}
-          {activeTab === 'ads' && (
-            <div className="space-y-6">
-              {/* Cabeçalho */}
-              <div className="pb-6 border-b border-border">
-                <span className="eyebrow text-xs tracking-wider text-cyan block mb-1">
-                  Tráfego Pago & Conversões
-                </span>
-                <h2 className="font-brand text-2xl sm:text-3xl text-gradient-brand">
-                  Google Ads (Conta Oficial)
-                </h2>
-                <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                  Status de rastreamento da tag global e eventos de conversão de leads configurados no site.
-                </p>
+          {/* =============================================================== */}
+          {/* 5. SISTEMA: GOOGLE ADS & BACKUP                                 */}
+          {/* =============================================================== */}
+          {activeTab === 'sistema' && (
+            <>
+              <div className="adm-page-header">
+                <div>
+                  <p className="adm-page-eyebrow">Configurações Técnicas</p>
+                  <h1 className="adm-page-title">Google Ads & Backup</h1>
+                  <p className="adm-page-desc">
+                    Acompanhe a tag de conversão configurada e faça cópias de segurança das suas
+                    alterações.
+                  </p>
+                </div>
               </div>
 
-              {/* Status Geral Card */}
-              <div className="p-6 sm:p-8 rounded-3xl bg-card-gradient border border-border space-y-6">
-                <div className="flex items-center justify-between flex-wrap gap-4">
-                  <div className="flex items-center gap-3">
-                    <span className="size-3.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <h3 className="font-brand text-xl text-foreground">
-                      Tag Google Ads Conectada e Rastreando
-                    </h3>
+              {/* Google Ads */}
+              <section className="adm-card">
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    marginBottom: 20
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span className="adm-dot-live" />
+                      <h2 className="adm-card-title">Google Ads Conectado</h2>
+                    </div>
+                    <p className="adm-card-subtitle" style={{ marginTop: 4 }}>
+                      Disparo automático em todos os botões de WhatsApp e no formulário de cotação.
+                    </p>
                   </div>
 
                   <button
+                    type="button"
                     onClick={handleTestAdsConversion}
-                    className="px-5 py-2.5 rounded-xl bg-cyan/15 border border-cyan/40 text-cyan hover:bg-cyan/25 font-semibold text-xs transition-all cursor-pointer flex items-center gap-2"
+                    className="adm-btn adm-btn-secondary"
                   >
                     <Activity className="size-4" />
-                    <span>Disparar Evento de Teste</span>
+                    <span>Testar disparo</span>
                   </button>
                 </div>
 
-                {/* Grid com IDs Oficiais */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="p-5 rounded-2xl bg-background/50 border border-border flex items-center justify-between">
-                    <div>
-                      <span className="text-[0.65rem] font-bold text-muted-foreground uppercase tracking-wider block">
-                        ID da Tag Global (gtag.js)
-                      </span>
-                      <span className="font-brand text-xl text-cyan block mt-1">
+                <div className="adm-grid-2">
+                  <div className="adm-subcard">
+                    <span className="adm-spec-label">ID da Tag Global (gtag.js)</span>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8
+                      }}
+                    >
+                      <strong className="adm-mono" style={{ fontSize: 16, color: 'var(--adm-cyan)' }}>
                         AW-18600283275
-                      </span>
-                      <span className="text-xs text-muted-foreground block mt-1">
-                        Ativa em index.html
-                      </span>
+                      </strong>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard('AW-18600283275', 'ads_id', 'ID Google Ads')}
+                        className="adm-icon-btn"
+                        title="Copiar ID"
+                      >
+                        {copiedKey === 'ads_id' ? (
+                          <Check className="size-4" style={{ color: 'var(--adm-success)' }} />
+                        ) : (
+                          <Copy className="size-4" />
+                        )}
+                      </button>
                     </div>
-
-                    <button
-                      onClick={() => copyToClipboard('AW-18600283275', 'ads_id')}
-                      className="p-2.5 rounded-xl border border-border hover:bg-foreground/5 text-muted-foreground hover:text-cyan transition-colors"
-                      title="Copiar ID"
-                    >
-                      {copiedKey === 'ads_id' ? <Check className="size-4 text-emerald-400" /> : <Copy className="size-4" />}
-                    </button>
                   </div>
 
-                  <div className="p-5 rounded-2xl bg-background/50 border border-border flex items-center justify-between">
-                    <div>
-                      <span className="text-[0.65rem] font-bold text-muted-foreground uppercase tracking-wider block">
-                        Ação de Conversão Primária
-                      </span>
-                      <span className="font-brand text-base sm:text-lg text-silver block mt-1 truncate max-w-xs">
+                  <div className="adm-subcard">
+                    <span className="adm-spec-label">Evento de Conversão</span>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8
+                      }}
+                    >
+                      <strong
+                        className="adm-mono"
+                        style={{
+                          fontSize: 13,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
                         ads_conversion_Solicitar_cota_o_1
-                      </span>
-                      <span className="text-xs text-emerald-400 block mt-1">
-                        ✓ Disparado em todos os orçamentos e WhatsApp
-                      </span>
-                    </div>
-
-                    <button
-                      onClick={() => copyToClipboard('ads_conversion_Solicitar_cota_o_1', 'conversion_event')}
-                      className="p-2.5 rounded-xl border border-border hover:bg-foreground/5 text-muted-foreground hover:text-cyan transition-colors"
-                      title="Copiar Nome da Conversão"
-                    >
-                      {copiedKey === 'conversion_event' ? <Check className="size-4 text-emerald-400" /> : <Copy className="size-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Onde os Eventos Disparam */}
-                <div className="p-6 rounded-2xl bg-background/30 border border-border/80 space-y-4">
-                  <span className="text-xs font-bold text-silver uppercase tracking-wider block">
-                    Pontos de Disparo Automático no Site:
-                  </span>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-                    <div className="p-3 rounded-xl bg-background/60 border border-border">
-                      <strong className="text-cyan block mb-1">Botão Flutuante</strong>
-                      <span className="text-muted-foreground">Clique no ícone de WhatsApp fixo no canto inferior da tela.</span>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-background/60 border border-border">
-                      <strong className="text-cyan block mb-1">Cards do Catálogo</strong>
-                      <span className="text-muted-foreground">Clique em "Solicitar Orçamento" em qualquer um dos 30 produtos.</span>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-background/60 border border-border">
-                      <strong className="text-cyan block mb-1">Assistente com IA</strong>
-                      <span className="text-muted-foreground">Clique no WhatsApp nas recomendações da assistente.</span>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-background/60 border border-border">
-                      <strong className="text-cyan block mb-1">Formulário de Cotação</strong>
-                      <span className="text-muted-foreground">Envio de solicitação no formulário institucional com CNPJ.</span>
+                      </strong>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyToClipboard(
+                            'ads_conversion_Solicitar_cota_o_1',
+                            'ads_evt',
+                            'Nome do evento'
+                          )
+                        }
+                        className="adm-icon-btn"
+                        title="Copiar evento"
+                      >
+                        {copiedKey === 'ads_evt' ? (
+                          <Check className="size-4" style={{ color: 'var(--adm-success)' }} />
+                        ) : (
+                          <Copy className="size-4" />
+                        )}
+                      </button>
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
-          )}
+              </section>
 
-          {/* ================================================================= */}
-          {/* ABA 5: BACKUP & RESTAURAÇÃO DE DADOS                              */}
-          {/* ================================================================= */}
-          {activeTab === 'backup' && (
-            <div className="space-y-6">
-              {/* Cabeçalho */}
-              <div className="pb-6 border-b border-border">
-                <span className="eyebrow text-xs tracking-wider text-cyan block mb-1">
-                  Segurança & Versionamento
-                </span>
-                <h2 className="font-brand text-2xl sm:text-3xl text-gradient-brand">
-                  Backup, Importação e Restauração
-                </h2>
-                <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-                  Exporte cópias de segurança de todas as modificações ou restaure dados originais de fábrica.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {/* Exportar */}
-                <div className="p-6 rounded-3xl bg-card-gradient border border-border flex flex-col justify-between space-y-4">
+              {/* Backup & Restauração */}
+              <div className="adm-grid-3">
+                <section className="adm-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <Download className="size-6" style={{ color: 'var(--adm-cyan)' }} />
                   <div>
-                    <Download className="size-8 text-cyan mb-3" />
-                    <h3 className="font-brand text-lg text-foreground">Exportar Backup JSON</h3>
-                    <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
-                      Gera um arquivo contendo todas as alterações de produtos, categorias e textos atuais.
+                    <h3 className="adm-card-title">Exportar backup</h3>
+                    <p className="adm-card-subtitle" style={{ marginTop: 4 }}>
+                      Baixe um arquivo JSON com todos os produtos, linhas e textos atuais.
                     </p>
                   </div>
-
                   <button
-                    onClick={exportJSON}
-                    className="w-full h-11 rounded-xl bg-brand-gradient text-navy font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-all cursor-pointer shadow-glow"
+                    type="button"
+                    onClick={() => {
+                      exportJSON();
+                      notify('Arquivo de backup JSON baixado.');
+                    }}
+                    className="adm-btn adm-btn-primary adm-btn-full"
+                    style={{ marginTop: 'auto' }}
                   >
-                    Baixar Arquivo JSON
+                    <Download className="size-4" />
+                    <span>Baixar JSON</span>
                   </button>
-                </div>
+                </section>
 
-                {/* Importar */}
-                <div className="p-6 rounded-3xl bg-card-gradient border border-border flex flex-col justify-between space-y-4">
+                <section className="adm-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <Upload className="size-6" style={{ color: 'var(--adm-text-secondary)' }} />
                   <div>
-                    <Upload className="size-8 text-silver mb-3" />
-                    <h3 className="font-brand text-lg text-foreground">Importar Backup JSON</h3>
-                    <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
-                      Carregue um arquivo JSON salvo anteriormente para restaurar todas as configurações de uma vez.
+                    <h3 className="adm-card-title">Importar backup</h3>
+                    <p className="adm-card-subtitle" style={{ marginTop: 4 }}>
+                      Restaure configurações de um arquivo JSON salvo anteriormente.
                     </p>
                   </div>
-
-                  <label className="w-full h-11 rounded-xl border border-cyan/40 hover:bg-cyan/10 text-cyan font-bold text-xs uppercase tracking-wider flex items-center justify-center transition-all cursor-pointer">
-                    <span>Selecionar Arquivo</span>
+                  <label
+                    className="adm-btn adm-btn-secondary adm-btn-full"
+                    style={{ marginTop: 'auto' }}
+                  >
+                    <Upload className="size-4" />
+                    <span>Selecionar arquivo</span>
                     <input
                       type="file"
                       accept=".json"
                       onChange={handleImportFile}
-                      className="hidden"
+                      style={{ display: 'none' }}
                     />
                   </label>
-                </div>
+                </section>
 
-                {/* Restaurar Originais */}
-                <div className="p-6 rounded-3xl bg-card-gradient border border-destructive/30 flex flex-col justify-between space-y-4">
+                <section
+                  className="adm-card"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 14,
+                    borderColor: 'var(--adm-danger-border)'
+                  }}
+                >
+                  <RotateCcw className="size-6" style={{ color: 'var(--adm-danger)' }} />
                   <div>
-                    <RotateCcw className="size-8 text-destructive mb-3" />
-                    <h3 className="font-brand text-lg text-destructive">Restaurar de Fábrica</h3>
-                    <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
-                      Apaga as personalizações salvas localmente e restaura os 30 produtos e textos idênticos ao site oficial.
+                    <h3 className="adm-card-title" style={{ color: 'var(--adm-danger)' }}>
+                      Restaurar fábrica
+                    </h3>
+                    <p className="adm-card-subtitle" style={{ marginTop: 4 }}>
+                      Descarta edições locais e volta ao portfólio oficial atualizado do PDF.
                     </p>
                   </div>
-
                   <button
-                    onClick={() => {
-                      if (window.confirm('Tem certeza? Todas as alterações manuais não exportadas serão descartadas.')) {
-                        resetToDefaults();
-                        showToast('Catálogo e dados originais restaurados com sucesso!');
-                      }
-                    }}
-                    className="w-full h-11 rounded-xl bg-destructive/15 border border-destructive/30 hover:bg-destructive/25 text-destructive font-bold text-xs uppercase tracking-wider transition-all cursor-pointer"
+                    type="button"
+                    onClick={requestResetDefaults}
+                    className="adm-btn adm-btn-danger adm-btn-full"
+                    style={{ marginTop: 'auto' }}
                   >
-                    Restaurar Originais
+                    <RotateCcw className="size-4" />
+                    <span>Restaurar padrões</span>
                   </button>
-                </div>
+                </section>
               </div>
-            </div>
+            </>
           )}
         </div>
       </main>
 
-      {/* ===================================================================== */}
-      {/* MODAL DE EDIÇÃO / CRIAÇÃO DE PRODUTO (LAYOUT ESPAÇOSO EM 2 COLUNAS)  */}
-      {/* ===================================================================== */}
+      {/* BOTTOM NAVIGATION BAR MOBILE-FIRST (< 1024px) */}
+      <nav className="adm-bottom-nav" aria-label="Menu inferior">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveTab(item.id)}
+              aria-current={isActive ? 'page' : undefined}
+              className="adm-bottom-nav-item"
+            >
+              <Icon className="size-5" />
+              <span>{item.shortLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* =================================================================== */}
+      {/* MODAL DE EDIÇÃO / CRIAÇÃO DE PRODUTO (BOTTOM SHEET -> DIALOG)       */}
+      {/* =================================================================== */}
       {editingProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-navy/85 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-card-gradient border border-border rounded-3xl shadow-[0_25px_80px_rgba(0,0,0,0.8)] overflow-hidden text-foreground">
-            {/* Cabeçalho do Modal */}
-            <div className="px-6 sm:px-8 py-5 border-b border-border flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="size-10 rounded-xl bg-cyan/10 border border-cyan/30 grid place-items-center text-cyan">
-                  {isNewProduct ? <Plus className="size-5" /> : <Pencil className="size-4" />}
-                </div>
-                <div>
-                  <h3 className="font-brand text-xl text-gradient-brand">
-                    {isNewProduct ? 'Cadastrar Novo Produto' : `Editar: ${editingProduct.name}`}
-                  </h3>
-                  <span className="text-[0.7rem] text-muted-foreground">
-                    Preencha as especificações técnicas e vincule à fotografia original.
-                  </span>
-                </div>
+        <div
+          className="adm-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="adm-prod-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditingProduct(null);
+          }}
+        >
+          <div className="adm-modal">
+            <div className="adm-modal-header">
+              <div>
+                <p className="adm-page-eyebrow" style={{ marginBottom: 2 }}>
+                  {isNewProduct ? 'Novo item' : 'Editar item'}
+                </p>
+                <h2 id="adm-prod-modal-title" className="adm-card-title" style={{ fontSize: 18 }}>
+                  {isNewProduct ? 'Cadastrar produto' : editingProduct.name}
+                </h2>
               </div>
 
               <button
+                type="button"
                 onClick={() => setEditingProduct(null)}
-                className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-foreground/5 transition-colors cursor-pointer"
+                className="adm-icon-btn"
+                aria-label="Fechar"
               >
                 <X className="size-5" />
               </button>
             </div>
 
-            {/* Conteúdo do Formulário com 2 Colunas */}
-            <form onSubmit={handleSaveProduct} className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                {/* COLUNA ESQUERDA (5 Colunas): PREVIEW AO VIVO & FOTO */}
-                <div className="lg:col-span-5 space-y-4">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-cyan block">
-                    Pré-visualização do Card
-                  </span>
+            <form
+              id="adm-product-form"
+              onSubmit={handleSaveProduct}
+              className="adm-modal-body"
+              noValidate
+            >
+              {productFormError && (
+                <div className="adm-alert adm-alert-danger" role="alert" style={{ marginBottom: 18 }}>
+                  <AlertCircle className="size-4 shrink-0" style={{ marginTop: 2 }} />
+                  <span>{productFormError}</span>
+                </div>
+              )}
 
-                  {/* Card Preview em Tempo Real */}
-                  <div className="bg-background/80 border border-border rounded-2xl overflow-hidden shadow-card">
-                    <div className="relative aspect-[16/10] overflow-hidden bg-background">
+              <div className="adm-modal-grid">
+                {/* Coluna 1: Preview ao vivo + Upload */}
+                <div className="adm-form-stack" style={{ gap: 14 }}>
+                  <span className="adm-spec-label">Pré-visualização</span>
+
+                  <div className="adm-product-card">
+                    <div className="adm-product-media">
                       <img
                         src={editingProduct.image}
-                        alt="Preview"
-                        className="w-full h-full object-cover"
+                        alt={editingProduct.name || 'Prévia'}
                         onError={(e) => {
                           e.target.src = '/assets/cleankap-BzrHMsYl.webp';
                         }}
                       />
-                      <div className="absolute top-2 left-2 right-2 flex justify-between gap-1">
-                        <span className="text-[0.6rem] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-navy/85 border border-cyan/40 text-cyan">
-                          {content.categories.find((c) => c.id === editingProduct.category)?.name || 'Categoria'}
+                      <div className="adm-product-badges">
+                        <span className="adm-badge adm-badge-dark">
+                          {content.categories.find((c) => c.id === editingProduct.category)?.name ||
+                            'Categoria'}
                         </span>
-                        <span className="text-[0.6rem] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-navy/85 border border-silver/30 text-silver">
+                        <span className="adm-badge adm-badge-muted">
                           {editingProduct.origin || 'Nacional'}
                         </span>
                       </div>
                     </div>
-
-                    <div className="p-4 space-y-2">
-                      <h4 className="font-brand text-base text-foreground truncate">
-                        {editingProduct.name || 'Nome do Produto'}
-                      </h4>
-                      <p className="text-[0.7rem] text-muted-foreground line-clamp-2 leading-relaxed">
+                    <div className="adm-product-body" style={{ padding: 14 }}>
+                      <h3 className="adm-product-name" style={{ fontSize: 16 }}>
+                        {editingProduct.name || 'Nome do produto'}
+                      </h3>
+                      <p className="adm-product-desc">
                         {editingProduct.description || 'Descrição comercial do produto...'}
                       </p>
-                      <div className="pt-2 border-t border-border flex justify-between text-[0.65rem] text-muted-foreground">
-                        <span>{editingProduct.spec || 'Especificação'}</span>
-                        <span>{editingProduct.warranty || 'Garantia'}</span>
-                      </div>
                     </div>
                   </div>
 
-                  {/* Gerenciamento de Imagem */}
-                  <div className="space-y-3 pt-2">
-                    <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider">
-                      Fotografia do Produto
-                    </label>
-
-                    <input
-                      type="text"
-                      value={editingProduct.image}
-                      onChange={(e) => setEditingProduct({ ...editingProduct, image: e.target.value })}
-                      placeholder="/assets/nome-da-foto.webp ou URL externa"
-                      className="w-full h-10 rounded-xl border border-input bg-background/60 px-3 text-xs font-mono text-foreground focus:border-cyan focus:outline-none"
-                    />
-
-                    <label className="w-full h-10 rounded-xl border border-cyan/40 hover:bg-cyan/10 text-cyan text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                  <div className="adm-field">
+                    <label className="adm-label">Foto do produto</label>
+                    <label className="adm-btn adm-btn-secondary adm-btn-full">
                       <ImageIcon className="size-4" />
-                      <span>Carregar do Computador</span>
+                      <span>Enviar imagem do dispositivo</span>
                       <input
                         type="file"
                         accept="image/*"
                         onChange={handleImageUpload}
-                        className="hidden"
+                        style={{ display: 'none' }}
                       />
                     </label>
                   </div>
-                </div>
 
-                {/* COLUNA DIREITA (7 Colunas): CAMPOS DO PRODUTO */}
-                <div className="lg:col-span-7 space-y-5">
-                  <div>
-                    <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
-                      Nome do Produto *
-                    </label>
+                  <div className="adm-field">
+                    <label className="adm-label">Ou cole o caminho/URL da foto</label>
                     <input
                       type="text"
+                      value={editingProduct.image}
+                      onChange={(e) =>
+                        setEditingProduct({ ...editingProduct, image: e.target.value })
+                      }
+                      placeholder="/assets/cleankap-BzrHMsYl.webp"
+                      className="adm-input adm-mono"
+                    />
+                  </div>
+                </div>
+
+                {/* Coluna 2: Campos */}
+                <div className="adm-form-stack" style={{ gap: 16 }}>
+                  <div className="adm-field">
+                    <label htmlFor="adm-prod-name" className="adm-label">
+                      Nome do produto *
+                    </label>
+                    <input
+                      id="adm-prod-name"
+                      type="text"
                       value={editingProduct.name}
-                      onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
-                      required
-                      placeholder="Ex: Capacho de Vinil Kapazi 10mm"
-                      className="w-full h-11 rounded-xl border border-input bg-background/60 px-4 text-sm text-foreground focus:border-cyan focus:outline-none focus:ring-2 focus:ring-cyan/20"
+                      onChange={(e) => {
+                        setEditingProduct({ ...editingProduct, name: e.target.value });
+                        if (productFormError) setProductFormError('');
+                      }}
+                      placeholder="Ex: Tapkar"
+                      className="adm-input"
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
+                  <div className="adm-grid-2" style={{ gap: 14 }}>
+                    <div className="adm-field">
+                      <label htmlFor="adm-prod-cat" className="adm-label">
                         Linha / Categoria
                       </label>
                       <select
+                        id="adm-prod-cat"
                         value={editingProduct.category}
-                        onChange={(e) => setEditingProduct({ ...editingProduct, category: e.target.value })}
-                        className="w-full h-11 rounded-xl border border-input bg-background/60 px-3 text-sm text-foreground focus:border-cyan focus:outline-none cursor-pointer"
+                        onChange={(e) =>
+                          setEditingProduct({ ...editingProduct, category: e.target.value })
+                        }
+                        className="adm-select"
                       >
                         {content.categories.map((c) => (
                           <option key={c.id} value={c.id}>
@@ -1538,87 +1951,145 @@ export function AdminPage({ onNavigateHome }) {
                       </select>
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
-                        Origem de Fabricação
+                    <div className="adm-field">
+                      <label htmlFor="adm-prod-origin" className="adm-label">
+                        Origem / Destaque
                       </label>
-                      <select
+                      <input
+                        id="adm-prod-origin"
+                        type="text"
                         value={editingProduct.origin}
-                        onChange={(e) => setEditingProduct({ ...editingProduct, origin: e.target.value })}
-                        className="w-full h-11 rounded-xl border border-input bg-background/60 px-3 text-sm text-foreground focus:border-cyan focus:outline-none cursor-pointer"
-                      >
-                        <option value="Nacional">Nacional</option>
-                        <option value="Importado">Importado</option>
-                        <option value="Importada">Importada</option>
-                        <option value="Importada / nacional">Importada / nacional</option>
-                        <option value="Nacional e importado">Nacional e importado</option>
-                      </select>
+                        onChange={(e) =>
+                          setEditingProduct({ ...editingProduct, origin: e.target.value })
+                        }
+                        placeholder="Nacional, Importado, Antiderrapante..."
+                        className="adm-input"
+                      />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
-                        Especificação / Medida
+                  <div className="adm-grid-2" style={{ gap: 14 }}>
+                    <div className="adm-field">
+                      <label htmlFor="adm-prod-spec" className="adm-label">
+                        Espessura / Material / Medida
                       </label>
                       <input
+                        id="adm-prod-spec"
                         type="text"
                         value={editingProduct.spec}
-                        onChange={(e) => setEditingProduct({ ...editingProduct, spec: e.target.value })}
-                        placeholder="Ex: 8 mm, Rolos sob medida"
-                        className="w-full h-11 rounded-xl border border-input bg-background/60 px-4 text-sm text-foreground focus:border-cyan focus:outline-none"
+                        onChange={(e) =>
+                          setEditingProduct({ ...editingProduct, spec: e.target.value })
+                        }
+                        placeholder="Ex: 8 mm, Vinil Gold"
+                        className="adm-input"
                       />
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
-                        Garantia de Fábrica
+                    <div className="adm-field">
+                      <label htmlFor="adm-prod-warranty" className="adm-label">
+                        Garantia / Acabamento
                       </label>
                       <input
+                        id="adm-prod-warranty"
                         type="text"
                         value={editingProduct.warranty}
-                        onChange={(e) => setEditingProduct({ ...editingProduct, warranty: e.target.value })}
-                        placeholder="Ex: 1 ano, 5 anos"
-                        className="w-full h-11 rounded-xl border border-input bg-background/60 px-4 text-sm text-foreground focus:border-cyan focus:outline-none"
+                        onChange={(e) =>
+                          setEditingProduct({ ...editingProduct, warranty: e.target.value })
+                        }
+                        placeholder="Ex: 1 ano, Personalizável"
+                        className="adm-input"
                       />
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-silver/80 uppercase tracking-wider mb-2">
-                      Descrição Comercial
+                  <div className="adm-field">
+                    <label htmlFor="adm-prod-desc" className="adm-label">
+                      Descrição comercial *
                     </label>
                     <textarea
+                      id="adm-prod-desc"
                       rows={4}
                       value={editingProduct.description}
-                      onChange={(e) =>
-                        setEditingProduct({ ...editingProduct, description: e.target.value })
-                      }
-                      placeholder="Descreva as aplicações, benefícios e diferenciais do produto..."
-                      className="w-full rounded-xl border border-input bg-background/60 p-4 text-sm text-foreground focus:border-cyan focus:outline-none resize-none leading-relaxed"
+                      onChange={(e) => {
+                        setEditingProduct({ ...editingProduct, description: e.target.value });
+                        if (productFormError) setProductFormError('');
+                      }}
+                      placeholder="Descreva aplicações, diferenciais e benefícios do produto..."
+                      className="adm-textarea"
                     />
                   </div>
                 </div>
               </div>
-
-              {/* Rodapé Fixo do Modal */}
-              <div className="pt-6 border-t border-border flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setEditingProduct(null)}
-                  className="px-5 py-2.5 rounded-xl border border-border text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
-                >
-                  Cancelar
-                </button>
-
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-brand-gradient text-navy font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer shadow-glow"
-                >
-                  {isNewProduct ? 'Salvar Novo Produto' : 'Salvar Alterações'}
-                </button>
-              </div>
             </form>
+
+            <div className="adm-modal-footer">
+              <button
+                type="button"
+                onClick={() => setEditingProduct(null)}
+                className="adm-btn adm-btn-ghost"
+              >
+                Cancelar
+              </button>
+              <button type="submit" form="adm-product-form" className="adm-btn adm-btn-primary">
+                <Check className="size-4" />
+                <span>{isNewProduct ? 'Cadastrar produto' : 'Salvar alterações'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* MODAL DE CONFIRMAÇÃO PRÓPRIO (HEURÍSTICA 3 E 5)                     */}
+      {/* =================================================================== */}
+      {confirmDialog && (
+        <div
+          className="adm-modal-backdrop"
+          style={{ alignItems: 'center' }}
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="adm-confirm-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setConfirmDialog(null);
+          }}
+        >
+          <div className="adm-modal adm-modal-sm">
+            <div className="adm-modal-header">
+              <h2 id="adm-confirm-title" className="adm-card-title" style={{ color: 'var(--adm-danger)' }}>
+                {confirmDialog.title}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setConfirmDialog(null)}
+                className="adm-icon-btn"
+                aria-label="Cancelar"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="adm-modal-body">
+              <p style={{ margin: 0, fontSize: 14, color: 'var(--adm-text-secondary)' }}>
+                {confirmDialog.description}
+              </p>
+            </div>
+
+            <div className="adm-modal-footer">
+              <button
+                type="button"
+                onClick={() => setConfirmDialog(null)}
+                className="adm-btn adm-btn-ghost"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmDialog.onConfirm}
+                className="adm-btn adm-btn-danger"
+              >
+                {confirmDialog.confirmLabel}
+              </button>
+            </div>
           </div>
         </div>
       )}

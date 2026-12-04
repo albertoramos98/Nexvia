@@ -1,8 +1,10 @@
 import React from 'react';
 import { X } from './Icons';
-import { CONTACT_INFO } from '../data/products';
+import { useSiteContent } from '../context/SiteContentContext';
 
 export function PrivacyModal({ isOpen, onClose }) {
+  const { content } = useSiteContent();
+  const { contact } = content;
   if (!isOpen) return null;
 
   return (
@@ -58,15 +60,15 @@ export function PrivacyModal({ isOpen, onClose }) {
           <p>
             Você pode solicitar a confirmação, correção ou exclusão de seus dados de nossa base de contatos a qualquer momento entrando em contato pelo e-mail oficial:
             <br />
-            <a href={`mailto:${CONTACT_INFO.email}`} className="text-cyan font-semibold hover:underline">
-              {CONTACT_INFO.email}
+            <a href={`mailto:${contact.email}`} className="text-cyan font-semibold hover:underline">
+              {contact.email}
             </a>{' '}
             ou pelo WhatsApp{' '}
-            <strong className="text-foreground">{CONTACT_INFO.phoneFormatted}</strong>.
+            <strong className="text-foreground">{contact.phoneFormatted}</strong>.
           </p>
 
           <p className="pt-2 text-xs text-muted-foreground/80 border-t border-border">
-            Última atualização: {new Date().getFullYear()} · Nexvia – Kapazi Cooperkap · Recife/PE.
+            Última atualização: {new Date().getFullYear()} · Nexvia – Kapazi Cooperkap · CNPJ: {contact.cnpj || '70.397.458/0001-01'} · Recife/PE.
           </p>
         </div>
 

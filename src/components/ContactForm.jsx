@@ -147,6 +147,23 @@ export function ContactForm() {
               </span>
               <ArrowRight className="ml-auto size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1" />
             </a>
+
+            {/* Dados Institucionais: CNPJ e Site */}
+            {(contact.cnpj || contact.website) && (
+              <div className="rounded-2xl border border-border bg-card-gradient px-4 py-3 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+                {contact.cnpj && <span>CNPJ: <strong className="text-foreground">{contact.cnpj}</strong></span>}
+                {contact.website && (
+                  <a
+                    href={`https://${contact.website.replace(/^https?:\/\//, '')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-cyan font-medium hover:underline"
+                  >
+                    {contact.website}
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

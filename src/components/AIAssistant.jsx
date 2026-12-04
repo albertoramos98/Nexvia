@@ -99,7 +99,29 @@ export function AIAssistant() {
       };
     }
 
-    // 5. Quadra / Playground / Lazer
+    // 5. Linha Automotiva / Carro / Veículo / Frota / Tapkar
+    if (
+      lower.includes('carro') ||
+      lower.includes('veículo') ||
+      lower.includes('veiculo') ||
+      lower.includes('automot') ||
+      lower.includes('frota') ||
+      lower.includes('tapkar') ||
+      lower.includes('concession')
+    ) {
+      return {
+        summary: 'Para veículos individuais, frotas corporativas ou concessionárias, recomendamos nossa Linha Automotiva em Vinil Gold:',
+        recommendations: [
+          {
+            slug: 'tapkar',
+            name: 'Tapkar',
+            reason: 'Tapete automotivo em Vinil Gold Kapazi: resistente para o dia a dia, antiderrapante, lavável com água e sabão neutro e personalizável com a sua marca em 5 cores.'
+          }
+        ]
+      };
+    }
+
+    // 6. Quadra / Playground / Lazer
     if (lower.includes('quadra') || lower.includes('playground') || lower.includes('brinquedo') || lower.includes('criança') || lower.includes('sintetica') || lower.includes('grama')) {
       return {
         summary: 'Para áreas recreativas, infantis e esportivas com alta durabilidade e segurança:',

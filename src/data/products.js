@@ -1,4 +1,4 @@
-// Dados completos extraídos fielmente do site de referência oficial Nexvia Kapazi Cooperkap
+// Dados completos e atualizados conforme Portfólio Oficial Nexvia Kapazi Cooperkap (31 soluções · 6 linhas)
 
 export const CATEGORIES = [
   {
@@ -30,6 +30,12 @@ export const CATEGORIES = [
     name: "Sinalização, Esporte e Lazer",
     summary: "Acessibilidade, gramados, playgrounds e demarcação de áreas.",
     cover: "playkap"
+  },
+  {
+    id: "automotiva",
+    name: "Linha Automotiva",
+    summary: "Conforto, proteção, estilo e personalização em Vinil Gold para o seu veículo.",
+    cover: "tapkar"
   }
 ];
 
@@ -119,7 +125,7 @@ export const PRODUCTS = [
     slug: "duo-opera",
     name: "Duo Ópera",
     category: "trafego",
-    description: "Alta resistência, design elegante, instalação fácil e acabamento premium. Escritórios, clínicas, hotéis e espaço comercial.",
+    description: "Alta resistência, design elegante, instalação fácil e acabamento premium. Escritórios, clínicas, hotéis e escolas.",
     spec: "7 mm",
     warranty: "5 anos",
     origin: "Nacional"
@@ -128,7 +134,7 @@ export const PRODUCTS = [
     slug: "terra",
     name: "Terra",
     category: "trafego",
-    description: "Excelente para a contenção de sujeira e umidade em áreas de tráfego médio e alto, como halls e entradas comerciais.",
+    description: "Barreira contra sujeira pesada (barro, areia, detritos), com textura profunda para obras, galpões e oficinas.",
     spec: "7 mm",
     warranty: "1 ano",
     origin: "Nacional"
@@ -137,7 +143,7 @@ export const PRODUCTS = [
     slug: "firekap",
     name: "Firekap",
     category: "trafego",
-    description: "Sinalizador de extintor de incêndio e hidrantes: demarca áreas de segurança e evita obstáculos em emergências.",
+    description: "Sinaliza equipamentos de combate a incêndio e alarme, sem pintura ou adesivos. Normas NBR 12.693 e NPT 20.",
     spec: "6,5 mm",
     warranty: "3 meses",
     origin: "Nacional"
@@ -146,7 +152,7 @@ export const PRODUCTS = [
     slug: "antifadiga",
     name: "Antifadiga",
     category: "conforto",
-    description: "Para quem trabalha em pé por longos períodos: reduz o cansaço nas pernas e nas costas, estimulando a circulação sanguínea.",
+    description: "Atende à NR-17 e reduz o cansaço em até 50% em jornadas em pé, aumentando a produtividade da equipe.",
     spec: "16 mm",
     warranty: "3 meses",
     origin: "Nacional"
@@ -155,7 +161,7 @@ export const PRODUCTS = [
     slug: "barberkap",
     name: "Barberkap",
     category: "conforto",
-    description: "Desenvolvido para barbearias e salões: encaixe perfeito na base da cadeira, aliviando a fadiga com elegância.",
+    description: "Conforto para salões e barbearias, com superfície antiderrapante e logo personalizável em cores.",
     spec: "16,5 mm",
     warranty: "1 ano",
     origin: "Nacional"
@@ -164,7 +170,7 @@ export const PRODUCTS = [
     slug: "yogakap",
     name: "Yogakap",
     category: "conforto",
-    description: "Ideal para práticas de yoga, pilates e alongamento. Antiderrapante, macio e com excelente amortecimento.",
+    description: "Equilíbrio entre conforto e desempenho para praticar exercícios em casa ou em qualquer lugar.",
     spec: "4,5 mm",
     warranty: "3 meses",
     origin: "Nacional"
@@ -173,7 +179,7 @@ export const PRODUCTS = [
     slug: "protepiso",
     name: "Protepiso",
     category: "conforto",
-    description: "Protege o piso contra arranhões de rodízios de cadeiras de escritório, facilitando o deslizamento sem riscar o chão.",
+    description: "Protege os pisos contra cadeiras de rodinha, com design moderno e maior vida útil para o piso.",
     spec: "2 mm",
     warranty: "1 ano",
     origin: "Nacional"
@@ -182,7 +188,7 @@ export const PRODUCTS = [
     slug: "rubberkap",
     name: "Rubberkap",
     category: "conforto",
-    description: "Piso de borracha de alta densidade para áreas de peso livre em academias, crossfit e indústrias. Absorve impactos pesados.",
+    description: "Piso emborrachado isolante e antiderrapante para academias, playgrounds, tatames e clínicas de fisioterapia.",
     spec: "5 mm",
     warranty: "1 ano",
     origin: "Nacional"
@@ -191,7 +197,7 @@ export const PRODUCTS = [
     slug: "liftkap",
     name: "Liftkap",
     category: "conforto",
-    description: "Estrado articulado com amortecimento e excelente absorção de choque: conforto acústico e proteção biomecânica.",
+    description: "Capa de elevador em nylon, leve e elegante, com alta resistência a objetos pontiagudos. Altura máxima 2,5 m.",
     spec: "1 cm",
     warranty: "1 ano",
     origin: "Nacional"
@@ -200,7 +206,7 @@ export const PRODUCTS = [
     slug: "acquakap",
     name: "Acquakap",
     category: "molhadas",
-    description: "Ideal para bordas de piscina, vestiários e banheiros coletivos. Estrutura aberta que drena a água e evita escorregões.",
+    description: "Piso modular 30×30 cm, resistente e antiderrapante, para áreas úmidas. Troca simples dos módulos.",
     spec: "4,5 mm",
     warranty: "1 ano",
     origin: "Nacional"
@@ -209,7 +215,7 @@ export const PRODUCTS = [
     slug: "h-kap",
     name: "H-Kap",
     category: "molhadas",
-    description: "Piso modulado vazado com tração extra: alta capacidade de drenagem para cozinhas industriais, frigoríficos e saunas.",
+    description: "Resistência superior ao rasgo para academias, vestiários, piscinas e ambientes industriais, internos ou externos.",
     spec: "6 mm",
     warranty: "1 ano",
     origin: "Importado"
@@ -218,7 +224,7 @@ export const PRODUCTS = [
     slug: "s-kap",
     name: "S-Kap",
     category: "molhadas",
-    description: "Formato em onda flexível com propriedades antifúngicas. Resistente a óleos, produtos químicos e pisos molhados.",
+    description: "Rolo de 1,2 m com base em PVC estruturado. Mais segurança e higiene em academias, vestiários e piscinas.",
     spec: "6 mm",
     warranty: "3 meses",
     origin: "Importado"
@@ -227,7 +233,7 @@ export const PRODUCTS = [
     slug: "w-kap",
     name: "W-Kap",
     category: "molhadas",
-    description: "Estrado de vinil higiênico e antiderrapante para decks, áreas molhadas e ambientes náuticos.",
+    description: "Tecnologia antiderrapante e antifúngica para locais molhados: segurança, higiene e conforto a cada passo.",
     spec: "4 mm",
     warranty: "1 ano",
     origin: "Nacional"
@@ -236,7 +242,7 @@ export const PRODUCTS = [
     slug: "laminado",
     name: "Laminado",
     category: "molhadas",
-    description: "Manta vinílica em rolo para revestimento prático, higiênico e impermeável. Ideal para clínicas, creches e escritórios.",
+    description: "Pisos de PVC (Moeda, Liso e Bus), higiênicos e antiderrapantes. Indústrias, academias, decks e rampas.",
     spec: "1,8 a 5 mm",
     warranty: "1 ano",
     origin: "Nacional"
@@ -245,7 +251,7 @@ export const PRODUCTS = [
     slug: "fita-antiderrapante",
     name: "Fita Antiderrapante",
     category: "molhadas",
-    description: "Fita adesiva abrasiva para degraus, rampas e pisos escorregadios, proporcionando segurança instantânea.",
+    description: "Reduz o risco de quedas em pisos, escadas, rampas e passarelas. Uso interno e externo, fácil aplicação.",
     spec: "50 mm",
     warranty: "3 meses",
     origin: "Importado"
@@ -254,7 +260,7 @@ export const PRODUCTS = [
     slug: "fita-demarcacao",
     name: "Fita Demarcação",
     category: "lazer",
-    description: "Fita adesiva vinílica de alta resistência para delimitação de áreas operacionais, quadras e distanciamento.",
+    description: "Demarca filas, quadras poliesportivas e áreas de extintores. Resistente, fácil de aplicar e em várias cores.",
     spec: "50 mm × 30 m",
     warranty: "3 meses",
     origin: "Importado"
@@ -263,7 +269,7 @@ export const PRODUCTS = [
     slug: "piso-tatil",
     name: "Piso Tátil",
     category: "lazer",
-    description: "Piso de sinalização direcional e de alerta para acessibilidade universal (norma NBR 9050).",
+    description: "Pisos em alto relevo que ajudam pessoas com deficiência visual a caminhar com mais segurança.",
     spec: "3 mm",
     warranty: "1 ano",
     origin: "Nacional"
@@ -272,7 +278,7 @@ export const PRODUCTS = [
     slug: "grama-sintetica",
     name: "Grama Sintética",
     category: "lazer",
-    description: "Grama decorativa de alta fidelidade visual, com proteção UV e toque macio. Playgrounds, jardins e áreas de convívio.",
+    description: "Aparência natural sem manutenção, cortes ou adubação: economia de tempo, dinheiro e preocupação.",
     spec: "12, 20 e 30 mm",
     warranty: "1 ano",
     origin: "Importada / nacional"
@@ -303,14 +309,30 @@ export const PRODUCTS = [
     spec: "Kit 11 peças = 1 m²",
     warranty: "1 ano",
     origin: "Importado"
+  },
+  {
+    slug: "tapkar",
+    name: "Tapkar",
+    category: "automotiva",
+    description: "Tapete automotivo em Vinil Gold Kapazi. Conforto, proteção e estilo para o seu veículo: resistente para o dia a dia, antiderrapante, lavável com água e sabão neutro e personalizável com a sua marca.",
+    spec: "Vinil Gold",
+    warranty: "Personalizável",
+    origin: "Antiderrapante",
+    colors: [
+      { name: "Preto", hex: "#141414" },
+      { name: "Cinza", hex: "#76797d" },
+      { name: "Bege", hex: "#baa394" },
+      { name: "Marrom", hex: "#624738" },
+      { name: "Azul", hex: "#1b437b" }
+    ]
   }
 ];
 
-// Imagens mapeadas exatamente de acordo com os arquivos originais
+// Imagens mapeadas exatamente de acordo com os arquivos oficiais
 export const PRODUCT_IMAGES = {
   "acquakap": "/assets/acquakap-Duu2Ack8.webp",
   "antifadiga": "/assets/antifadiga-BogZPFTK.webp",
-  "barberkap": "/assets/antifadiga-BogZPFTK.webp", // Barberkap usa imagem da linha de conforto
+  "barberkap": "/assets/antifadiga-BogZPFTK.webp",
   "cleankap": "/assets/cleankap-BzrHMsYl.webp",
   "conectado": "/assets/conectado-CN7pRizl.webp",
   "deck-modular": "/assets/deck-modular-DBK-jlPl.webp",
@@ -332,6 +354,7 @@ export const PRODUCT_IMAGES = {
   "rubberkap": "/assets/rubberkap-PEYVh8kV.webp",
   "s-kap": "/assets/s-kap-BDUOm_SJ.webp",
   "superior": "/assets/superior-WZVpJzlx.webp",
+  "tapkar": "/assets/tapkar-automotivo.jpg",
   "terra": "/assets/terra-yWe3-RgJ.webp",
   "vinil": "/assets/vinil-I_aJTFjP.webp",
   "w-kap": "/assets/w-kap-DTSXPMhL.webp",
@@ -348,9 +371,11 @@ export function getProductImage(slug) {
 }
 
 export const CONTACT_INFO = {
-  phoneRaw: "5581991238004",
-  phoneFormatted: "(81) 99123-8004",
+  phoneRaw: "5581992232804",
+  phoneFormatted: "(81) 99223-2804",
   email: "nexviakapazirec@gmail.com",
+  cnpj: "70.397.458/0001-01",
+  website: "www.nexviakapazi.com.br",
   defaultWhatsAppMessage: "Olá! Vim pelo site da Nexvia – Kapazi Cooperkap e gostaria de um orçamento."
 };
 
@@ -363,9 +388,11 @@ export function getProductWhatsAppUrl(productName) {
 }
 
 export function formatSpecLabel(spec) {
+  if (/vinil|pvc/i.test(spec)) {
+    return "Material";
+  }
   if (/\d/.test(spec)) {
     return /(mm|cm)/.test(spec) && !/[×x]|Placa/.test(spec) ? "Espessura" : "Medida";
   }
   return "Cores";
 }
-

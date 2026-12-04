@@ -112,6 +112,36 @@ export function Catalog({ filter = 'todos', onFilterChange }) {
                     {product.description}
                   </p>
 
+                  {/* Cores disponíveis (ex: Tapkar) */}
+                  {Array.isArray(product.colors) && product.colors.length > 0 && (
+                    <div className="mt-3">
+                      <span className="block text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Cores disponíveis
+                      </span>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        {product.colors.map((c) => (
+                          <span
+                            key={c.name}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-foreground/5 px-2.5 py-0.5 text-[0.7rem] text-silver"
+                          >
+                            <span
+                              style={{
+                                width: '10px',
+                                height: '10px',
+                                borderRadius: '9999px',
+                                backgroundColor: c.hex,
+                                border: '1px solid rgba(255,255,255,0.28)',
+                                display: 'inline-block'
+                              }}
+                              aria-hidden="true"
+                            />
+                            {c.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Specifications */}
                   <dl className="mt-4 grid grid-cols-2 gap-2 text-xs">
                     <div className="rounded-xl bg-foreground/5 px-3 py-2">
@@ -119,7 +149,9 @@ export function Catalog({ filter = 'todos', onFilterChange }) {
                       <dd className="mt-0.5 font-semibold text-foreground">{product.spec}</dd>
                     </div>
                     <div className="rounded-xl bg-foreground/5 px-3 py-2">
-                      <dt className="text-muted-foreground">Garantia</dt>
+                      <dt className="text-muted-foreground">
+                        {/personaliz/i.test(product.warranty) ? 'Acabamento' : 'Garantia'}
+                      </dt>
                       <dd className="mt-0.5 font-semibold text-foreground">{product.warranty}</dd>
                     </div>
                   </dl>
